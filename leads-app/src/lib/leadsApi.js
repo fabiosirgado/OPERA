@@ -42,7 +42,10 @@ export const pipelineBoard = ({ client, label, q, mine, sort, dir = 1, limit = P
   })).then((r) => ({ counts: Object.fromEntries(Object.entries(r.counts).map(([k, n]) => [k, Number(n)])), cols: r.cols, kpis: r.kpis }));
 
 export const pipelineKpis =(client) => must(sb.rpc("leads_pipeline_kpis", { p_client: client || null })).then((r) => r[0]);
-export const today = (client, q) => must(sb.rpc("leads_today", { p_client: client || null, p_q: q || null }));
+// Tarefas do ecrã Hoje. Sem período: atrasadas, hoje e amanhã. Com período: até "to" (e desde "from", no personalizado).
+export const today = (client, q, per = {}) => must(sb.rpc("leads_today", {
+  p_client: client || null, p_q: q || null, ...(per.to ? { p_to: per.to } : {}), ...(per.from ? { p_from: per.from } : {}),
+}));
 export const search = (q) => must(sb.rpc("leads_search", { p_q: q }));
 // Fila: as leads do gestor pela ordem certa (novas, hora marcada, follow ups, BD) e o resultado de cada chamada.
 // Clientes internos (a própria OPERA) não entram na Fila.
