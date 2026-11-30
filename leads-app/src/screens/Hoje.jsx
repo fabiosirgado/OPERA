@@ -4,25 +4,60 @@ import { useAction } from "../ui/feedback.jsx";
 import { ClientTag, Icon, TaskTag } from "../ui/bits.jsx";
 import { isAllDay } from "../lib/format.js";
 
-// "Hoje": tarefas atrasadas, de hoje e de amanhã, de todos os clientes.
+// "Hoje": tarefas de todos os clientes, por ordem de urgência. Por defeito, atrasadas, de hoje e de amanhã; pode
+// escolher-se outro período (pedido do Fábio, 2026-11-30). As atrasadas aparecem sempre que o período começa hoje ou antes.
+const PERIODS = [["amanha", "Até amanhã"], ["hoje", "Só hoje"], ["7", "Próximos 7 dias"], ["30", "Próximos 30 dias"], ["custom", "Personalizado"]];
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayStart = (iso) => new Date(`${iso}T00:00:00`);
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
 export default function Hoje({ ctx }) {
   const { clients, version } = ctx;
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState("");
+  const [period, setPeriod] = useState("amanha");
+  const [range, setRange] = useState(() => ({ from: isoDay(new Date()), to: isoDay(addDays(new Date(), 7)) }));
+  const rangeOk = range.from && range.to && range.from <= range.to;
   const [run, busy] = useAction();
   const client = ctx.filterClient;
 
+  // Fim do período (exclusivo) e, no personalizado, o início.
+  const per = (() => {
+    const t0 = dayStart(isoDay(new Date()));
+    if (period === "hoje") return { to: addDays(t0, 1).toISOString() };
+    if (period === "7") return { to: addDays(t0, 8).toISOString() };
+    if (period === "30") return { to: addDays(t0, 31).toISOString() };
+    if (period === "custom") return rangeOk ? { from: dayStart(range.from).toISOString(), to: addDays(dayStart(range.to), 1).toISOString() } : null;
+    return {};
+  })();
+  const perKey = JSON.stringify(per);
+
   useEffect(() => {
-    const t = setTimeout(() => run(() => today(client, q)).then((r) => r && setRows(r)), q ? 300 : 0);
+    if (!per) return undefined;
+    const t = setTimeout(() => run(() => today(client, q, per)).then((r) => r && setRows(r)), q ? 300 : 0);
     return () => clearTimeout(t);
-  }, [client, q, version, run]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, q, version, run, perKey]);
 
   const now = Date.now();
   const endToday = new Date(); endToday.setHours(23, 59, 59, 999);
+  const endTomorrow = addDays(endToday, 1);
+  const all = rows || [];
+  const showLate = period !== "custom" || dayStart(range.from) <= endToday;
+  const fmtDay = (d) => new Intl.DateTimeFormat("pt-PT", { weekday: "long", day: "2-digit", month: "2-digit" }).format(d);
+  // Depois de amanhã, um grupo por dia.
+  const later = [];
+  for (const r of all.filter((x) => new Date(x.due_at) > endTomorrow)) {
+    const k = new Date(r.due_at).toDateString();
+    const g = later.find((x) => x.k === k);
+    if (g) g.items.push(r); else later.push({ k, title: fmtDay(new Date(r.due_at)), items: [r] });
+  }
   const groups = [
-    ["Atrasadas", "#C2410C", (rows || []).filter((r) => new Date(r.due_at) < now)],
-    ["Ainda hoje", "#1D4ED8", (rows || []).filter((r) => new Date(r.due_at) >= now && new Date(r.due_at) <= endToday)],
-    ["Amanhã", "#475569", (rows || []).filter((r) => new Date(r.due_at) > endToday)],
+    ...(showLate ? [["Atrasadas", "#C2410C", all.filter((r) => new Date(r.due_at) < now)]] : []),
+    ...(period === "custom" && dayStart(range.from) > endToday ? [] : [["Ainda hoje", "#1D4ED8", all.filter((r) => new Date(r.due_at) >= now && new Date(r.due_at) <= endToday)]]),
+    ...(period === "hoje" || (period === "custom" && (dayStart(range.to) <= endToday || dayStart(range.from) > endTomorrow)) ? []
+      : [["Amanhã", "#475569", all.filter((r) => new Date(r.due_at) > endToday && new Date(r.due_at) <= endTomorrow)]]),
+    ...later.map((g) => [g.title.charAt(0).toUpperCase() + g.title.slice(1), "#475569", g.items]),
   ];
   const whenText = (d) => {
     const x = new Date(d);
@@ -41,6 +76,18 @@ export default function Hoje({ ctx }) {
         <label className="search"><Icon.search /><span className="vh">Procurar</span>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar" /></label>
       </div>
+      <div className="pills" role="group" aria-label="Período">
+        {PERIODS.map(([v, l]) => <button key={v} type="button" className={`pill ${period === v ? "on" : ""}`} aria-pressed={period === v} onClick={() => setPeriod(v)}>{l}</button>)}
+      </div>
+      {period === "custom" && (
+        <div className="row periodo" role="group" aria-label="Período personalizado">
+          <label className="f">De
+            <input type="date" value={range.from} max={range.to || undefined} onChange={(e) => setRange((r) => ({ ...r, from: e.target.value }))} /></label>
+          <label className="f">Até
+            <input type="date" value={range.to} min={range.from || undefined} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} /></label>
+          {!rangeOk && <span className="sub" role="alert" style={{ margin: 0, color: "var(--redText)" }}>A data de início tem de ser antes da data de fim.</span>}
+        </div>
+      )}
       <div className="pills" role="group" aria-label="Filtrar por cliente">
         <button type="button" className={`pill ${!client ? "on" : ""}`} onClick={() => ctx.setFilterClient(null)}>Todos os clientes</button>
         {clients.map((c) => (
