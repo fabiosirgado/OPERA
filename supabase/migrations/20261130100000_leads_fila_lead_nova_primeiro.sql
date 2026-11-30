@@ -1,6 +1,6 @@
--- OPERA Leads, Fila: a lead nova passa sempre à frente, mesmo de uma chamada ou follow up com hora marcada (pedido do
--- Fábio, 2026-11-30). Volta a ordem 1. Lead nova, 2. Hora marcada, 3. Reativada por WhatsApp, 4. Follow up, 5. BD.
--- Desfaz só a ordem de 20261120130000_leads_fila_hora_marcada_topo.sql; o resto da função fica igual.
+-- OPERA Leads, Fila: nova ordem pedida pelo Fábio (2026-11-30): 1. Lead nova (sempre à frente, mesmo da hora marcada),
+-- 2. Reativada por WhatsApp, 3. Hora marcada, 4. Follow up, 5. BD. Os números dos grupos (grupo_ordem) não mudam:
+-- muda só a ordem. Substitui a ordem de 20261120130000_leads_fila_hora_marcada_topo.sql; o resto da função fica igual.
 
 create or replace function public.leads_fila(p_client uuid default null)
 returns table (lead_id uuid, grupo text, grupo_ordem integer, ordem bigint, name text, phone text, interest text, source text,
@@ -181,7 +181,7 @@ begin
          t.g, t.o, t.name, t.phone, t.interest, t.source, t.client_id, t.cname, t.ccolor, t.sname, t.attempts, t.sr,
          t.new_at, t.next_task_at, t.next_task_type, t.m
     from tudo t
-   order by t.g, t.o
+   order by case t.g when 3 then 2 when 2 then 3 else t.g end, t.o
    limit 2000;
 end;
 $$;
