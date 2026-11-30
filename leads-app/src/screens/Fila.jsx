@@ -10,8 +10,8 @@ import LeadModal from "./LeadModal.jsx";
 // A ordem vem da base de dados (leads_fila): leads novas, hora marcada, follow ups por cliente e BD por cliente.
 // O resultado da chamada faz o resto sozinho (leads_fila_resultado): tarefa seguinte, etapa e regra das 2 tentativas.
 
-// Ordem dos grupos na fila: a hora marcada (2) vem à frente das leads novas (1), quando chega a hora.
-const prio = (g) => (g === 2 ? 0 : g);
+// Ordem dos grupos na fila: a lead nova (1) vem sempre primeiro, mesmo à frente da hora marcada (2) (pedido do Fábio, 2026-11-30).
+const prio = (g) => g;
 const urgente = (g) => g >= 1 && g <= 3; // hora marcada, lead nova e reativada pelo WhatsApp
 const GRUPO_COR = { 1: "#15803D", 2: "#0B1B3A", 3: "#1D4ED8", 4: "#78350F", 5: "#334155" };
 const GRUPO_FUNDO = { 1: "#DCFCE7", 2: "#E2E8F0", 3: "#DCE8FF", 4: "#FEF3C7", 5: "#EEF2F7" };
@@ -118,9 +118,9 @@ export default function Fila({ ctx }) {
   }, [curId, queue]);
 
   // Lead nova a entrar, ou chamada/follow up a chegar à hora marcada: vai para o topo da fila e o ecrã salta logo para
-  // ela (a hora marcada primeiro, depois a lead nova que espera há mais tempo). Não salta se já se estiver a ligar ou a
-  // escolher um resultado: aí aparece um aviso. Se a lead aberta já for uma lead nova, só uma hora marcada a interrompe;
-  // se já for uma hora marcada, nada a interrompe.
+  // ela (a lead nova que espera há mais tempo primeiro, depois a hora marcada). Não salta se já se estiver a ligar ou a
+  // escolher um resultado: aí aparece um aviso. Se a lead aberta já for uma hora marcada, só uma lead nova a interrompe;
+  // se já for uma lead nova, nada a interrompe.
   const [ligouId, setLigouId] = useState(null);
   const [chegou, setChegou] = useState(null);
   const vistas = useRef(null);
@@ -134,16 +134,16 @@ export default function Fila({ ctx }) {
     if (chegou && !rows.some((r) => r.lead_id === chegou.lead_id)) setChegou(null);
     if (!chegadas.length || !curId) return;
     const atual = rows.find((r) => r.lead_id === curId);
-    if (atual?.grupo_ordem === 2) return;
-    if (atual?.grupo_ordem === 1 && !chegadas.some((r) => r.grupo_ordem === 2)) return;
+    if (atual?.grupo_ordem === 1) return;
+    if (atual?.grupo_ordem === 2 && !chegadas.some((r) => r.grupo_ordem === 1)) return;
     // rows vem pela ordem da fila: a primeira urgente é a que deve ser feita já.
-    const n = topo.find((r) => r.lead_id !== curId && (atual?.grupo_ordem !== 1 || r.grupo_ordem === 2));
+    const n = topo.find((r) => r.lead_id !== curId && (atual?.grupo_ordem !== 2 || r.grupo_ordem === 1));
     if (!n) return;
     if (atual && ligouId !== curId && !pick) {
       setHistory((h) => [...h, curId]);
       setCurId(n.lead_id); setChegou(null);
       setMsg({ texto: n.grupo_ordem === 2
-        ? `Chegou a hora marcada de ${n.name} (${n.client_name}): passou para o topo da fila.`
+        ? `Chegou a hora marcada de ${n.name} (${n.client_name}): passou para a frente da fila.`
         : `Entrou uma lead nova (${chegadas[0].name}, ${chegadas[0].client_name}). As leads novas passam à frente: começa por ${n.name}, a que espera há mais tempo.` });
       goTop();
     } else setChegou(n);
@@ -398,8 +398,8 @@ export default function Fila({ ctx }) {
             <details className="panel">
               <summary style={{ cursor: "pointer", fontWeight: 600, minHeight: 28 }}>Regras da fila</summary>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10, fontSize: 13, color: "#334155", lineHeight: 1.5 }}>
-                <span>1. Chamadas e follow ups com hora marcada, quando chega a hora (até 3 horas depois): vão para o topo, à frente de tudo. O ecrã salta para eles quando chega a hora (se já estiveres a ligar, aparece um aviso).</span>
-                <span>2. Leads novas, pela ordem de chegada: a que espera há mais tempo primeiro. Quando entra uma lead nova e estás num follow up ou BD, a fila passa logo para as leads novas (se já estiveres a ligar, aparece um aviso).</span>
+                <span>1. Leads novas, pela ordem de chegada: a que espera há mais tempo primeiro. Passam sempre à frente de tudo, mesmo de uma hora marcada. Quando entra uma lead nova e estás noutra lead, a fila passa logo para as leads novas (se já estiveres a ligar, aparece um aviso).</span>
+                <span>2. Chamadas e follow ups com hora marcada, quando chega a hora (até 3 horas depois): vêm logo a seguir às leads novas. O ecrã salta para eles quando chega a hora, se não houver leads novas à espera (se já estiveres a ligar, aparece um aviso).</span>
                 <span>3. Follow ups de hoje ou atrasados, agrupados por cliente. Fazem-se antes de qualquer BD.</span>
                 <span>4. BD cliente a cliente, por rondas de 25 (as leads do dia): começa pelo cliente com menos contactos hoje e fica nele um bloco de 5 leads seguidas antes de voltar a escolher. Quem chega às 25 sai da BD até todos os clientes (com BD por trabalhar) chegarem às 25; aí abre a ronda seguinte, até às 50. Os follow ups seguem a mesma ordem de clientes.</span>
                 <span>5. Seguinte passa à próxima sem registar resultado: a lead vai para o fim do seu grupo.</span>
