@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ebook grátis | O custo invisível de fazer tudo sozinho · OPERA</title>
+<meta name="description" content="Guia prático para consultores imobiliários: descobre quanto tempo e quantas oportunidades estás a perder com tarefas que não precisam de depender de ti.">
+<meta property="og:title" content="O custo invisível de fazer tudo sozinho">
+<meta property="og:description" content="Ebook gratuito para consultores imobiliários que querem crescer sem ficar reféns da própria operação.">
+<meta property="og:image" content="https://opera-os.com/media/ebooks/custo-invisivel-capa.jpg">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy-0:#050B1F; --navy-1:#0A1633; --navy-2:#13234A; --line:#22345F;
+  --blue:#2F7BFF; --blue-soft:#8DB6FF; --white:#FFFFFF; --muted:#9AA8C7; --warn:#FF6B5B;
+  --font:"Archivo",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;font-family:var(--font);color:var(--white);line-height:1.5;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1200px 700px at 85% -10%,#1B3A80 0%,transparent 60%),linear-gradient(180deg,var(--navy-1),var(--navy-0));
+  background-color:var(--navy-0);background-attachment:fixed;min-height:100vh}
+a{color:var(--blue-soft)}
+:focus-visible{outline:3px solid var(--blue-soft);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1080px;margin:0 auto;padding:28px 22px 60px}
+header.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:56px}
+.logo{font-weight:900;font-stretch:125%;letter-spacing:.06em;font-size:20px;color:#fff;text-decoration:none}
+.logo span{color:var(--blue)}
+.tag{color:var(--muted);font-size:14px}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:start}
+.eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--blue-soft);border:1px solid var(--line);border-radius:999px;padding:6px 14px;margin-bottom:22px}
+h1{font-size:clamp(34px,5.6vw,56px);line-height:1.03;font-weight:850;font-stretch:112%;margin:0 0 20px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--blue)}
+.lead{font-size:19px;color:#C9D3EA;margin:0 0 30px;max-width:54ch}
+.inside{list-style:none;padding:0;margin:0 0 30px}
+.inside li{position:relative;padding:12px 0 12px 34px;border-top:1px solid var(--line);color:#DCE4F5;font-size:16px}
+.inside li:last-child{border-bottom:1px solid var(--line)}
+.inside li::before{content:"";position:absolute;left:4px;top:19px;width:14px;height:8px;border-left:3px solid var(--blue);border-bottom:3px solid var(--blue);transform:rotate(-45deg)}
+.for{color:var(--muted);font-size:15px}
+.for b{color:#fff}
+.cover{display:block;width:100%;height:auto;max-width:170px;border-radius:10px;box-shadow:0 30px 60px -20px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.08);margin:0 auto 26px;transform:rotate(-2deg)}
+.card{background:rgba(10,22,51,.75);border:1px solid var(--line);border-radius:18px;padding:28px 26px;backdrop-filter:blur(6px)}
+.card h2{margin:0 0 6px;font-size:24px;font-weight:800;font-stretch:108%}
+.card p.help{margin:0 0 20px;color:var(--muted);font-size:15px}
+.field{display:block;margin-bottom:14px}
+.field span{display:block;font-size:14px;color:#C9D3EA;margin-bottom:6px}
+.field input{width:100%;font:inherit;font-size:16px;color:#fff;background:var(--navy-2);border:1px solid var(--line);border-radius:10px;padding:13px 14px}
+.field input:focus{outline:none;border-color:var(--blue)}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin:6px 0 12px}
+.consent input{margin-top:3px;accent-color:var(--blue);width:18px;height:18px;flex:none}
+.btn{appearance:none;border:0;cursor:pointer;font:inherit;font-weight:750;font-size:17px;width:100%;
+  background:var(--blue);color:#fff;padding:16px 26px;border-radius:12px;text-decoration:none;display:inline-block;text-align:center;
+  box-shadow:0 10px 30px -10px rgba(47,123,255,.7);transition:transform .15s,background .15s;margin-top:8px}
+.btn:hover{background:#1F6BF0}
+.btn:disabled{opacity:.7;cursor:default}
+.btn.ghost{background:transparent;border:1px solid var(--line);box-shadow:none}
+.err{color:var(--warn);font-size:14px;min-height:20px;margin-top:4px}
+.small{font-size:12.5px;color:var(--muted);margin-top:14px}
+.done{display:none}
+.done h2{font-size:26px}
+.done .btn{margin-top:6px}
+footer{margin-top:60px;color:var(--muted);font-size:13px;text-align:center}
+@media (max-width:860px){.grid{grid-template-columns:1fr;gap:30px}.cover{display:none}header.top{margin-bottom:34px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- Formulário estático para o Netlify detetar os campos no deploy -->
+<form name="ebook-custo-invisivel" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input name="nome"><input name="email"><input name="telefone"><input name="bot-field">
+  <input name="consentimento_contacto"><input name="consentimento_marketing"><input name="origem">
+</form>
+
+<div class="wrap">
+  <header class="top">
+    <a class="logo" href="/">OPERA<span>.</span></a>
+    <div class="tag">You sell. We operate.</div>
+  </header>
+
+  <div class="grid">
+    <section>
+      <span class="eyebrow">Ebook gratuito</span>
+      <h1>O custo invisível de fazer <em>tudo sozinho</em></h1>
+      <p class="lead">Descobre quanto tempo e quantas oportunidades estás a perder com tarefas que não precisam de depender de ti. Um guia prático para consultores imobiliários que querem crescer sem ficar reféns da própria operação.</p>
+      <ul class="inside">
+        <li>As sete dores de um negócio que depende demasiado de ti</li>
+        <li>Duas contas para medir, em euros, o custo do tempo e das leads sem seguimento</li>
+        <li>O teste ao teu processo de contacto às leads</li>
+        <li>O que só tu podes fazer e o que pode sair da tua agenda</li>
+        <li>Diagnóstico de 10 perguntas e um plano de 30 dias</li>
+      </ul>
+      <p class="for">Para <b>consultores a faturar a partir de 75 mil euros por ano</b>, equipas e investidores imobiliários.</p>
+    </section>
+
+    <aside>
+      <img class="cover" src="/media/ebooks/custo-invisivel-capa.jpg" alt="Capa do ebook O custo invisível de fazer tudo sozinho" width="909" height="1287">
+      <div class="card">
+        <div id="formBox">
+          <h2>Recebe o ebook gratuito</h2>
+          <p class="help">Preenche os teus dados e descarrega já o guia em PDF.</p>
+          <label class="field"><span>Nome</span><input id="fNome" autocomplete="name" required></label>
+          <label class="field"><span>Telemóvel</span><input id="fTel" type="tel" autocomplete="tel" inputmode="tel" required></label>
+          <label class="field"><span>Email</span><input id="fEmail" type="email" autocomplete="email" required></label>
+          <label class="consent"><input type="checkbox" id="fConsent"><span>Autorizo o tratamento dos meus dados para receber o ebook e ser contactado(a) no âmbito deste pedido. Consulta a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+          <label class="consent"><input type="checkbox" id="fMkt"><span>Aceito receber comunicações comerciais e informações sobre os serviços da OPERA (opcional).</span></label>
+          <div class="err" id="err" role="alert"></div>
+          <button class="btn" id="sendBtn">Descarregar o ebook</button>
+          <p class="small">Responsável pelo tratamento: Grabbingstars, Lda (OPERA). Os teus dados servem para entregar o ebook e, se autorizares, para te contactarmos.</p>
+        </div>
+        <div class="done" id="doneBox">
+          <h2>O teu ebook está pronto.</h2>
+          <p class="help">Obrigado! Descarrega o guia abaixo. Reserva 20 minutos e a calculadora: vais fazer as tuas contas ao longo do ebook.</p>
+          <a class="btn" id="dlBtn" href="/media/ebooks/o-custo-invisivel-de-fazer-tudo-sozinho.pdf" download>Descarregar PDF</a>
+          <a class="btn ghost" href="https://cal.com/opera-os/discovery-call" target="_blank" rel="noopener">Marcar uma conversa com a OPERA</a>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer>OPERA · <a href="/ferramentas">Mais ferramentas gratuitas</a> · <a href="/privacidade">Privacidade</a></footer>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const PDF="/media/ebooks/o-custo-invisivel-de-fazer-tudo-sozinho.pdf";
+$("#sendBtn").onclick=async()=>{
+  const nome=$("#fNome").value.trim(), email=$("#fEmail").value.trim(), tel=$("#fTel").value.trim();
+  const err=$("#err");
+  if(!nome||!email||!tel){ err.textContent="Preenche o nome, o telemóvel e o email."; return; }
+  if(!/^\S+@\S+\.\S+$/.test(email)){ err.textContent="O email não parece válido. Confirma se está bem escrito."; return; }
+  if(tel.replace(/\D/g,"").length<9){ err.textContent="O telemóvel precisa de ter pelo menos 9 dígitos."; return; }
+  if(!$("#fConsent").checked){ err.textContent="Para receberes o ebook, autoriza o tratamento dos dados."; return; }
+  err.textContent="";
+  const params=new URLSearchParams(location.search);
+  const origem=[params.get("utm_source"),params.get("utm_medium"),params.get("utm_campaign")].filter(Boolean).join(" / ")||document.referrer||"direto";
+  const body=new URLSearchParams({
+    "form-name":"ebook-custo-invisivel", nome, email, telefone:tel,
+    consentimento_contacto:"sim", consentimento_marketing:$("#fMkt").checked?"sim":"não", origem
+  });
+  const btn=$("#sendBtn"); btn.disabled=true; btn.textContent="A preparar o ebook";
+  try{ await fetch("/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:body.toString()}); }catch(e){}
+  $("#formBox").style.display="none"; $("#doneBox").style.display="block";
+  const a=document.createElement("a"); a.href=PDF; a.download=""; document.body.appendChild(a); a.click(); a.remove();
+};
+</script>
+</body>
+</html>
