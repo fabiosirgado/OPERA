@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sb } from "../supabase.js";
 import { clientSettingSave } from "../lib/leadsApi.js";
 import { useAction } from "../ui/feedback.jsx";
+import { isGoogleShortLink } from "../lib/setting.js";
 
 const TIPOS = [["texto", "Texto"], ["sim_nao", "Sim ou não"], ["escolha", "Escolha"]];
 const linhas = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -51,7 +52,8 @@ export default function SettingConfig({ clientId, onSaved }) {
 
       <label className="f">Link da agenda de marcações do cliente
         <input value={cfg.booking} onChange={(e) => setCfg({ ...cfg, booking: e.target.value })} placeholder="https://calendly.com/… ou outra agenda de marcações" />
-        <span className="sub" style={{ margin: 0, fontSize: 12 }}>Abre dentro da ficha da lead para marcar a reunião. Em Calendly e Cal.com o nome e o email da lead vão preenchidos.</span></label>
+        <span className="sub" style={{ margin: 0, fontSize: 12 }}>Abre dentro da ficha da lead para marcar a reunião. Em Calendly e Cal.com o nome e o email da lead vão preenchidos.</span>
+        {isGoogleShortLink(cfg.booking) && <span className="banner orange" style={{ margin: 0, fontSize: 12 }}>Este link curto do Google não abre dentro da ficha da lead (abre num separador novo). Para abrir lá dentro, abre o link no navegador e cola aqui o endereço completo, que começa por https://calendar.google.com/calendar/appointments/…</span>}</label>
 
       <label className="f">Quem faz as reuniões (um por linha)
         <textarea rows={3} value={cfg.hosts} onChange={(e) => setCfg({ ...cfg, hosts: e.target.value })} placeholder={"Tomás\nInês"} /></label>
