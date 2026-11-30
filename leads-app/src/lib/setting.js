@@ -50,12 +50,20 @@ export const fmtMeeting = (iso) => (iso
   ? new Intl.DateTimeFormat("pt-PT", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
   : "");
 
+// Link curto da agenda do Google (calendar.app.google/…): o Google não o deixa abrir dentro de outra página.
+// Para abrir na ficha da lead é preciso o link completo (calendar.google.com/calendar/appointments/schedules/…).
+export const isGoogleShortLink = (url) => {
+  try { return /(^|\.)calendar\.app\.google$/i.test(new URL(url).hostname); } catch { return false; }
+};
+
 // Link da agenda de marcações do cliente, com o nome e o email da lead já preenchidos onde a agenda o aceita
-// (Calendly e Cal.com). Noutras agendas o link segue tal como está.
+// (Calendly e Cal.com). A agenda de marcações do Google abre na versão própria para ficar dentro de outra página
+// (gv=true). Noutras agendas o link segue tal como está.
 export function bookingLink(url, lead) {
   if (!url) return null;
   try {
     const u = new URL(url);
+    if (/^calendar\.google\.com$/i.test(u.hostname) && u.pathname.includes("/appointments/")) u.searchParams.set("gv", "true");
     if (/(^|\.)calendly\.com$/i.test(u.hostname) || /(^|\.)cal\.com$/i.test(u.hostname)) {
       if (lead?.name) u.searchParams.set("name", lead.name);
       if (lead?.email) u.searchParams.set("email", lead.email);

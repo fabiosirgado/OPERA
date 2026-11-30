@@ -2,7 +2,7 @@
 // para Reunião Agendada), resultado da reunião com um toque e motivo de desqualificação obrigatório.
 import { useEffect, useState } from "react";
 import { updateLead } from "../lib/leadsApi.js";
-import { OUTCOMES, bookingLink, fmtMeeting, meetingIso, meetingParts } from "../lib/setting.js";
+import { OUTCOMES, bookingLink, fmtMeeting, isGoogleShortLink, meetingIso, meetingParts } from "../lib/setting.js";
 
 // Campos de qualificação definidos no cliente: texto, sim ou não, escolha.
 export function SettingQualPanel({ lead, fields, busy, onSave }) {
@@ -47,6 +47,8 @@ export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, b
   // Agenda de marcações do cliente (Calendly, Cal.com, Google, Outlook…), aberta aqui dentro para marcar com a lead.
   const [agenda, setAgenda] = useState(false);
   const link = bookingLink(bookingUrl, lead);
+  // O link curto do Google não abre aqui dentro: abre logo num separador novo.
+  const soSeparador = isGoogleShortLink(bookingUrl);
   useEffect(() => {
     if (!agenda) return undefined;
     // O Calendly avisa quando a marcação fica feita; as outras agendas não, e aí basta preencher o dia e a hora.
@@ -72,8 +74,10 @@ export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, b
       {link && !desq && (
         <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
           <div className="row">
-            <button type="button" className="btn" onClick={() => setAgenda((a) => !a)}>{agenda ? "Fechar a agenda" : `Marcar na agenda${clientName ? ` de ${clientName}` : " do cliente"}`}</button>
-            <a href={link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Abrir num separador</a>
+            {soSeparador
+              ? <a className="btn" href={link} target="_blank" rel="noopener noreferrer">{`Marcar na agenda${clientName ? ` de ${clientName}` : " do cliente"}`}</a>
+              : <button type="button" className="btn" onClick={() => setAgenda((a) => !a)}>{agenda ? "Fechar a agenda" : `Marcar na agenda${clientName ? ` de ${clientName}` : " do cliente"}`}</button>}
+            {!soSeparador && <a href={link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Abrir num separador</a>}
           </div>
           {agenda && (<>
             <iframe title="Agenda do cliente" src={link} style={{ width: "100%", height: 640, border: "1px solid var(--line)", borderRadius: 10, background: "#fff" }} />
