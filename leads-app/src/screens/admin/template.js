@@ -53,6 +53,7 @@ export const TEMPLATE = `
       ${ctile("ativos_hoje", "Clientes ativos hoje", "resumo", "clientes_ativos", "int", "Meta: 15 até 31/12/2026")}
       ${ctile("ativos_hoje", "MRR hoje", "resumo", "receita_mensal", "eur", `Ritmo anual ${t("resumo", "receita_anual_ritmo", "eur")}`)}
       ${tile("Margem mensal", "resumo", "margem_pct", "pct", `${t("resumo", "margem_mes", "eur")}/mês sobre o MRR · meta 40%`, ' data-min="0.4"')}
+      ${tile("Cash collected · este mês", "resumo", "recebido_mes", "eur", `Faturação real recebida · ${t("resumo", "previsto_mes", "eur")} faturado este mês`)}
       ${ctile("em_atraso", "Pagamentos vencidos", "resumo", "em_atraso", "eur", `${t("resumo", "n_em_atraso", "int")} prestações por confirmar`, ' data-max="0"')}
       ${tile("Ocupação OPERA SA", "capacidade", "ocupacao_sa", "pct", `${t("capacidade", "slots_usados", "int")} de ${t("capacidade", "slots_disponiveis", "int")} slots`, ' data-max="0.85"')}
       <div class="op-tile"><div class="lbl">Time to Lead · semana atual</div><div class="val" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</div><div class="sub"><span data-source="ttl_semanal" data-field="pct_ttl_15" data-row="7" data-fmt="pct">—</span> contactadas em 15 min</div></div>
@@ -101,6 +102,7 @@ export const TEMPLATE = `
       ${ctile("novos", "Ticket médio geral", "periodo", "ticket_medio", "eur", `Por mês · ${t("periodo", "ticket_n", "int")} contratos (inclui bundle)`)}
       ${ctile("novos", "Ticket médio SA", "periodo", "ticket_medio_sa", "eur", `Por mês · ${t("periodo", "ticket_n_sa", "int")} contratos OPERA SA`)}
       ${ctile("novos", "Ticket médio BO", "periodo", "ticket_medio_bo", "eur", `Por mês · ${t("periodo", "ticket_n_bo", "int")} contratos OPERA BO`)}
+      ${ctile("novos", "Ticket médio Setting", "periodo", "ticket_medio_setting", "eur", `Por mês · ${t("periodo", "ticket_n_setting", "int")} contratos OPERA Setting`)}
       ${ctile("novos_pif", "Vendas em PIF", "periodo", "pct_pif_vendas", "pct", "Meta da Ana: 50% ou mais", ' data-min="0.5"')}
       ${ctile("novos_bundle", "Bundle SA + BO", "periodo", "pct_bundle", "pct", "Dos contratos novos")}
       ${ctile("renovacoes", "Renovações", "periodo", "renovacoes", "int", "Packs renovados com início no período")}
@@ -203,7 +205,7 @@ export const TEMPLATE = `
     </div>
     <h3 class="op-sec">Caixa <small>· dinheiro que entrou no banco no período</small></h3>
     <div class="op-tiles">
-      ${ctile("caixa", "Recebido", "periodo", "caixa", "eur", "Pagamentos confirmados")}
+      ${ctile("caixa", "Cash collected", "periodo", "caixa", "eur", `Faturação real recebida · ${t("periodo", "faturacao", "eur")} faturado no período`)}
       ${ctile("caixa_pif", "Recebido PIF", "periodo", "caixa_pif", "eur", "Packs pagos de uma vez")}
       ${ctile("caixa_mensal", "Recebido mensal", "periodo", "caixa_mensal", "eur", "Prestações")}
       ${tile("Saldo bancário hoje", "resumo", "saldo", "eur", `${t("resumo", "meses_de_caixa", "dec")} meses de custos`)}
@@ -288,7 +290,8 @@ export const TEMPLATE = `
         <dt>PIF e mensal</dt><dd>PIF é o pack pago de uma vez (1 prestação no arranque). Mensal é o pack fracionado (várias prestações).</dd>
         <dt>MRR</dt><dd>Soma do valor de cada contrato ativo a dividir pelos meses do pack.</dd>
         <dt>Faturação</dt><dd>Prestações com data no período.</dd>
-        <dt>Caixa</dt><dd>Pagamentos confirmados, pela data em que entraram no banco.</dd>
+        <dt>Caixa e cash collected</dt><dd>Faturação real recebida: pagamentos confirmados, pela data em que entraram no banco. No Resumo conta o mês atual; no Financeiro, o período escolhido. Uma prestação só entra aqui depois de marcada como paga (à mão ou ligada a uma entrada do banco).</dd>
+        <dt>Ticket médio</dt><dd>Valor mensal médio dos contratos novos com data de fecho no período (valor do pack a dividir pelos meses). Geral inclui todos; SA, BO e Setting só os desse serviço.</dd>
         <dt>Cliente ativo</dt><dd>Cliente com a lead em Entrega de serviço (ou contrato manual), com contrato cujo período inclui o dia em causa e que ainda não passou a Serviço terminado.</dd>
         <dt>Serviço terminado e churn</dt><dd>Quando uma lead do cliente OPERA passa a Serviço terminado, o contrato fecha nesse dia e conta como não renovação. Churn mensal = clientes terminados no período a dividir pelos clientes ativos no início, ajustado a 30 dias. Com 80% de renovação a cada 3 meses, o churn mensal de referência é cerca de 6,7%.</dd>
         <dt>R1, R2 e fechos</dt><dd>Leads do cliente OPERA que entraram na fase R1 ou R2 no período. Fecho é a primeira entrada em Closed, Em Onboarding ou Entrega de serviço. Nas conversões a partir da R1 contam como R1 todas as leads que tiveram R1 ou R2 no período (quem está em R2 já fez a R1), cada uma só uma vez. Antes de 24/10 (histórico importado do Pipedrive), conta como R1 ou R2 a atividade ou nota que começa por R1, ou por R2 ou R3; se a primeira marca de uma lead for R2 ou R3, a atividade importada mais antiga até aí conta como R1. Na tabela por pessoa, as R1 e R2 contam para quem as marcou e os fechos para o vendedor do contrato (o histórico do Pipedrive não tem autor e não entra nessa tabela).</dd>

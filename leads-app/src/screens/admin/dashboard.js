@@ -350,7 +350,7 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
     fat_pif: ["Faturação PIF", PER, "prestações", "Prestação"],
     fat_mensal: ["Faturação mensal", PER, "prestações", "Prestação"],
     por_receber: ["Faturado e ainda por receber", PER, "prestações", "Prestação"],
-    caixa: ["Recebido", PER, "prestações", "Prestação"],
+    caixa: ["Cash collected (recebido)", PER, "prestações", "Prestação"],
     caixa_pif: ["Recebido PIF", PER, "prestações", "Prestação"],
     caixa_mensal: ["Recebido mensal", PER, "prestações", "Prestação"],
     ativos_hoje: ["Clientes ativos hoje", HOJE, "contratos", "Detalhe", "Por mês"],
