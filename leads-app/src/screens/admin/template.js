@@ -189,11 +189,12 @@ export const TEMPLATE = `
   <section class="op-page" id="financeiro" hidden>
     <h3 class="op-sec">MRR <small>· receita recorrente mensal, valor do pack a dividir pelos meses</small></h3>
     <div class="op-tiles">
-      ${ctile("ativos_fim", "MRR no fim do período", "periodo", "mrr_fim", "eur", `${t("periodo", "clientes_fim", "int")} clientes ativos`)}
-      ${ctile("ativos_inicio", "MRR no início", "periodo", "mrr_inicio", "eur", `${t("periodo", "clientes_inicio", "int")} clientes ativos`)}
-      ${ctile("mrr_novo", "MRR novo", "periodo", "mrr_novo", "eur", "De contratos novos no período")}
+      ${ctile("ativos_fim", "MRR em entrega", "periodo", "mrr_fim", "eur", `${t("periodo", "clientes_fim", "int")} clientes em Entrega de serviço no fim do período`)}
+      ${ctile("a_entrar", "+ A entrar", "periodo", "mrr_a_entrar", "eur", `${t("periodo", "clientes_a_entrar", "int")} clientes já fechados, ainda em Closed ou Onboarding`)}
+      ${tile("= MRR contratado", "periodo", "mrr_contratado", "eur", "O que entra todos os meses quando todos estiverem em entrega")}
       ${ctile("perdidos", "MRR perdido", "periodo", "mrr_perdido", "eur", "Serviços terminados no período", ' data-max="0"')}
     </div>
+    <p class="note">No início do período o MRR em entrega era ${t("periodo", "mrr_inicio", "eur")}. Contratos fechados no período: ${t("periodo", "mrr_novo", "eur")} por mês, que contam em "A entrar" até o cliente passar a Entrega de serviço. Os serviços únicos não contam no MRR.</p>
     <h3 class="op-sec">Faturação <small>· o que se fatura no período: o PIF no arranque, o mensal a cada mês</small></h3>
     <div class="op-tiles">
       ${ctile("fat", "Faturação", "periodo", "faturacao", "eur", "Total do período")}
@@ -286,7 +287,7 @@ export const TEMPLATE = `
         <dt>Pipeline</dt><dd>Clientes já fechados (leads da OPERA em Closed ou Em Onboarding) que ainda não estão em Entrega de serviço. MRR a entrar = valor de cada contrato a dividir pelos meses. MRR com pipeline = MRR de hoje mais o MRR a entrar; a margem com pipeline usa os custos mensais de hoje.</dd>
         <dt>Renovação assumida</dt><dd>Todos os packs são tratados como se renovassem ao mesmo valor no fim. As exceções são os serviços únicos, os packs marcados como "não renovou" e os clientes que passaram a Serviço terminado. Os serviços únicos contam na receita do P&amp;L e como cliente ativo enquanto duram, mas não no MRR.</dd>
         <dt>PIF e mensal</dt><dd>PIF é o pack pago de uma vez (1 prestação no arranque). Mensal é o pack fracionado (várias prestações).</dd>
-        <dt>MRR</dt><dd>Soma do valor de cada contrato ativo a dividir pelos meses do pack.</dd>
+        <dt>MRR</dt><dd>Soma do valor de cada contrato ativo a dividir pelos meses do pack. MRR em entrega = clientes em Entrega de serviço. A entrar = contratos fechados até ao fim do período cuja lead ainda está em Closed ou Em Onboarding. MRR contratado = em entrega + a entrar. Serviços únicos não contam.</dd>
         <dt>Faturação</dt><dd>Prestações com data no período.</dd>
         <dt>Caixa</dt><dd>Pagamentos confirmados, pela data em que entraram no banco.</dd>
         <dt>Cliente ativo</dt><dd>Cliente com a lead em Entrega de serviço (ou contrato manual), com contrato cujo período inclui o dia em causa e que ainda não passou a Serviço terminado.</dd>
