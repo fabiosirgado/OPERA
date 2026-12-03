@@ -128,13 +128,12 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
   const save = (patch) => after(() => updateLead(lead.id, patch));
   const moveTo = (s) => {
     if (s.id === lead.stage_id) return;
-    if (setting && s.key === "desq") { setDesqOpen(true); return; }
+    if (s.key === "desq") { setDesqOpen(true); return; }
     if (setting && s.key === "qualificada") {
       toast("Para agendar, preenche os dados da reunião e carrega em Agendar reunião.");
       meetingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (s.key === "desq" && !confirm(`Passar ${lead.name} para Lead desqualificada? As tarefas em aberto são canceladas.`)) return;
     after(() => updateLead(lead.id, { stage_id: s.id }),
       s.key === "qualificada" && cur.position < QUALIFIED_POSITION ? (opera ? `Lead qualificada. ${lead.client.name} vai ser avisado.` : "Lead qualificada.") : `Movida para ${s.name}`);
   };
@@ -230,7 +229,7 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
         <div className="tags">
           <ClientTag name={lead.client.name} color={lead.client.color} />
           {lead.source && <span className="src">Origem: {lead.source}</span>}
-          {setting && cur.key === "desq" && lead.desq_reason && <span className="tag" style={{ background: "#FEE2E2", color: "#B91C1C" }}>Motivo: {lead.desq_reason}</span>}
+          {cur.key === "desq" && lead.desq_reason && <span className="tag" style={{ background: "#FEE2E2", color: "#B91C1C" }}>Motivo: {lead.desq_reason}</span>}
           {lead.buy_and_sell && <span className="tag" style={{ background: "#DCFCE7", color: "#166534" }}>Compra e venda</span>}
           {opera && lead.wa_status && lead.wa_status !== "nao_enviada" && <span className="src">WhatsApp: {WA_ESTADO[lead.wa_status] ?? lead.wa_status}</span>}
           <span style={{ fontSize: 12, color: "var(--mute)", fontWeight: 400 }}>
@@ -316,7 +315,7 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
                   onBlur={(e) => e.target.value.trim() !== (lead[f] || "") && save({ [f]: e.target.value.trim() || (f === "name" ? lead.name : null) })} /></label>
             ))}
           </div>
-          {setting && desqOpen && cur.key !== "desq" && (
+          {desqOpen && cur.key !== "desq" && (
             <DesqPanel lead={lead} reasons={ctx.setting.desqReasons(lead.client_id)} desqId={stages.find((s) => s.key === "desq").id}
               busy={busy} after={(fn, ok) => after(fn, ok).then((r) => { if (r) setDesqOpen(false); return r; })} onCancel={() => setDesqOpen(false)} />
           )}

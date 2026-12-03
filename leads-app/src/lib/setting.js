@@ -8,6 +8,8 @@ export const OUTCOMES = [["compareceu", "Compareceu"], ["nao_compareceu", "Não 
 const HIDDEN_KEYS = new Set(["imoveis"]);
 // Campos de imobiliário de sempre, no formato dos campos por cliente.
 const IMOB_FIELDS = QUAL_FIELDS.map((key) => ({ key, type: "texto" }));
+// Motivos de desqualificação dos clientes de imobiliário (SA) que não têm lista própria.
+export const DESQ_IMOB = ["Sem interesse", "Já comprou ou vendeu", "Contacto errado", "Fora da zona", "Outro"];
 
 // cfg: lista de { id, service_type, qual_fields, desq_reasons } (uma linha por cliente).
 export function makeSetting(stages, cfg, clients = []) {
@@ -30,7 +32,11 @@ export function makeSetting(stages, cfg, clients = []) {
     if (isSetting(cid)) return Array.isArray(c?.qual_fields) ? c.qual_fields : [];
     return Array.isArray(c?.qual_fields) && c.qual_fields.length ? c.qual_fields : IMOB_FIELDS;
   };
-  const desqReasons = (cid) => byClient.get(cid)?.desq_reasons || [];
+  // Motivo obrigatório em todos os clientes: setting usa a lista do cliente; imobiliário a do cliente ou a de sempre.
+  const desqReasons = (cid) => {
+    const r = byClient.get(cid)?.desq_reasons;
+    return Array.isArray(r) && r.length ? r : isSetting(cid) ? [] : DESQ_IMOB;
+  };
   const hosts = (cid) => byClient.get(cid)?.meeting_hosts || [];
   const bookingUrl = (cid) => byClient.get(cid)?.booking_url || null;
   const outcomeStage = (cid, outcome) => stages.find((s) => s.client_id === cid && s.outcome === outcome);
