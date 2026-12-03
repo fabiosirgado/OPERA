@@ -156,14 +156,13 @@ export default function Pipeline({ ctx }) {
   // Arrastar entre etapas (computador). No telemóvel muda-se a etapa na ficha da lead.
   const drop = async (stage, leadId, fromStage) => {
     if (!leadId || stage.id === fromStage) return;
-    // Setting: Reunião Agendada pede os dados da reunião e Desqualificada pede o motivo. Abre a ficha para os indicar.
+    // Desqualificada pede sempre o motivo; no setting, Reunião Agendada pede os dados da reunião. Abre a ficha para os indicar.
     const leadClient = Object.values(cols).flat().find((l) => l.id === leadId)?.client_id;
-    if (ctx.setting.isSetting(leadClient) && (stage.key === "qualificada" || stage.key === "desq")) {
+    if (stage.key === "desq" || (ctx.setting.isSetting(leadClient) && stage.key === "qualificada")) {
       toast(stage.key === "qualificada" ? "Indica na ficha a data, quem faz a reunião e a ligação." : "Indica na ficha o motivo da desqualificação.");
       ctx.onOpenLead(leadId);
       return;
     }
-    if (stage.key === "desq" && !confirm("Passar esta lead para Lead desqualificada? As tarefas em aberto são canceladas.")) return;
     if (await run(() => updateLead(leadId, { stage_id: stage.id }), stage.key === "qualificada" ? (opera ? "Lead qualificada. O cliente vai ser avisado." : "Lead qualificada.") : `Movida para ${stage.name}`)) loadBoard();
     // Sem Objetivo não se qualifica: abre a ficha para o indicar.
     else if (stage.key === "qualificada") ctx.onOpenLead(leadId);

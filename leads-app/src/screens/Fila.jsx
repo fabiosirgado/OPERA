@@ -28,7 +28,6 @@ function opcoesMaisTarde() {
   return o;
 }
 const OPCOES_FU = () => [["Amanhã", allDay(1)], ["Daqui a 3 dias", allDay(3)], ["Daqui a 1 semana", allDay(7)]];
-const MOTIVOS = ["Sem interesse", "Já comprou ou vendeu", "Contacto errado", "Fora da zona", "Outro"];
 
 export default function Fila({ ctx }) {
   const { version } = ctx;
@@ -182,7 +181,7 @@ export default function Fila({ ctx }) {
     (via) => (via === "cloudtalk" ? `A CloudTalk vai ligar-te primeiro e depois a ${cur.name}` : `A ligar a ${cur.name}`))
     .then((ok) => ok && ctx.onChanged()));
 
-  // Setting B2B: antes de agendar grava os dados da reunião e antes de desqualificar grava o motivo (obrigatórios).
+  // Antes de desqualificar grava o motivo (obrigatório em todos os clientes); no setting, antes de agendar grava os dados da reunião.
   const curSetting = !!cur && ctx.setting.isSetting(cur.client_id);
   const [reuniao, setReuniao] = useState({ date: "", time: "", with: "", link: "" });
   const [outroMotivo, setOutroMotivo] = useState(null);
@@ -339,17 +338,16 @@ export default function Fila({ ctx }) {
                       <button key={l} type="button" className="chip" disabled={busy} onClick={() => resultado("mais_tarde", t)}>{l}</button>))}
                     {pick === "fu" && OPCOES_FU().map(([l, t]) => (
                       <button key={l} type="button" className="chip" disabled={busy} onClick={() => resultado("follow_up", t)}>{l}</button>))}
-                    {pick === "desq" && curSetting && ctx.setting.desqReasons(cur.client_id).map((m) => (
+                    {pick === "desq" && ctx.setting.desqReasons(cur.client_id).map((m) => (
                       <button key={m} type="button" className="chip" disabled={busy}
                         onClick={() => (m === "Outro" ? setOutroMotivo("") : resultado("desqualificada", null, `Desqualificada: ${m}`, { desq_reason: m }))}>{m}</button>))}
-                    {pick === "desq" && curSetting && outroMotivo !== null && (
+                    {pick === "desq" && outroMotivo !== null && (
                       <span style={{ display: "inline-flex", gap: 6 }}>
                         <input value={outroMotivo} onChange={(e) => setOutroMotivo(e.target.value)} placeholder="Qual o motivo?" autoFocus style={{ minHeight: 36 }} />
                         <button type="button" className="btn sm" disabled={busy || !outroMotivo.trim()}
                           onClick={() => resultado("desqualificada", null, `Desqualificada: Outro: ${outroMotivo.trim()}`, { desq_reason: `Outro: ${outroMotivo.trim()}` })}>Desqualificar</button>
                       </span>)}
-                    {pick === "desq" && !curSetting && MOTIVOS.map((m) => (
-                      <button key={m} type="button" className="chip" disabled={busy} onClick={() => resultado("desqualificada", null, `Desqualificada: ${m}`)}>{m}</button>))}
+                    
                     <button type="button" className="link" onClick={() => setPick(null)}>Voltar aos resultados</button>
                   </div>
                 </div>
