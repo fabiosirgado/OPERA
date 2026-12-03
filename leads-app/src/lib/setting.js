@@ -9,7 +9,7 @@ const HIDDEN_KEYS = new Set(["imoveis"]);
 // Campos de imobiliário de sempre, no formato dos campos por cliente.
 const IMOB_FIELDS = QUAL_FIELDS.map((key) => ({ key, type: "texto" }));
 // Motivos de desqualificação dos clientes de imobiliário (SA) que não têm lista própria.
-export const DESQ_IMOB = ["Sem interesse", "Já comprou ou vendeu", "Contacto errado", "Fora da zona", "Outro"];
+export const DESQ_IMOB = ["Sem interesse", "Não atende", "Já comprou ou vendeu", "Contacto errado", "Fora da zona", "Outro"];
 
 // cfg: lista de { id, service_type, qual_fields, desq_reasons } (uma linha por cliente).
 export function makeSetting(stages, cfg, clients = []) {
