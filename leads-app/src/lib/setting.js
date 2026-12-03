@@ -39,9 +39,11 @@ export function makeSetting(stages, cfg, clients = []) {
   };
   const hosts = (cid) => byClient.get(cid)?.meeting_hosts || [];
   const bookingUrl = (cid) => byClient.get(cid)?.booking_url || null;
+  // Cliente interno da OPERA (o funil comercial da própria OPERA): sem agenda de marcações.
+  const isInternal = (cid) => !!byClient.get(cid)?.leads_internal;
   const outcomeStage = (cid, outcome) => stages.find((s) => s.client_id === cid && s.outcome === outcome);
   const settingClients = (clients) => clients.filter((c) => isSetting(c.id));
-  return { isSetting, stageName, label, labelByClientName, stagesFor, qualFields, desqReasons, hosts, bookingUrl, outcomeStage, settingClients };
+  return { isSetting, isInternal, stageName, label, labelByClientName, stagesFor, qualFields, desqReasons, hosts, bookingUrl, outcomeStage, settingClients };
 }
 
 // Data e hora locais de um timestamp, para os campos <input type="date"> e <input type="time">.
@@ -52,6 +54,7 @@ export const meetingParts = (iso) => {
   return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
 };
 export const meetingIso = (date, time) => (date && time ? new Date(`${date}T${time}`).toISOString() : null);
+export const MEETING_KINDS = [["reuniao", "Reunião"], ["visita", "Visita"]];
 export const fmtMeeting = (iso) => (iso
   ? new Intl.DateTimeFormat("pt-PT", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
   : "");

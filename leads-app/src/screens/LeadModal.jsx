@@ -9,7 +9,7 @@ import {
 } from "../lib/format.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { ClientTag, Icon, LabelTags, TaskTag } from "../ui/bits.jsx";
-import { DesqPanel, MeetingPanel, OutcomePanel, SettingQualPanel } from "./SettingLeadPanels.jsx";
+import { DesqPanel, MeetingPanel, OutcomePanel, SaMeetingPanel, SettingQualPanel } from "./SettingLeadPanels.jsx";
 
 const EVENT_ICON = {
   call: ["TEL", "#DCE8FF", "#1E3A8A"], note: ["NOTA", "#FEF3C7", "#78350F"], auto: ["AUTO", "#ECE3FB", "#5B21B6"],
@@ -326,6 +326,10 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
             <MeetingPanel key={`${lead.id}-${lead.updated_at}`} lead={lead} stage={cur} qualificadaId={stages.find((s) => s.key === "qualificada").id}
               busy={busy} after={after} refEl={meetingRef} toast={toast} clientName={lead.client.name}
               bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} />
+          )}
+          {!setting && !lead.anonymized && !ctx.setting.isInternal(lead.client_id) && (
+            <SaMeetingPanel key={`sa-${lead.id}-${lead.updated_at}`} lead={lead} busy={busy} after={after} toast={toast}
+              clientName={lead.client.name} bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} />
           )}
           {setting ? <SettingQualPanel lead={lead} fields={ctx.setting.qualFields(lead.client_id)} busy={busy} onSave={qualSave} /> : (
           <div className="panel">
