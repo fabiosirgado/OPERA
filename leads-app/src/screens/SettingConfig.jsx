@@ -2,9 +2,40 @@
 // quem faz as reuniões e o link da agenda de marcações do cliente. Fica na ficha do cliente (Clientes e acessos).
 import { useEffect, useState } from "react";
 import { sb } from "../supabase.js";
-import { clientSettingSave } from "../lib/leadsApi.js";
+import { clientAgendaSave, clientSettingSave } from "../lib/leadsApi.js";
 import { useAction } from "../ui/feedback.jsx";
 import { isGoogleShortLink } from "../lib/setting.js";
+
+// Clientes de imobiliário (SA): só a agenda de marcações do consultor e quem faz as reuniões ou as visitas.
+export function AgendaConfig({ clientId, onSaved }) {
+  const [cfg, setCfg] = useState(null);
+  const [run, busy] = useAction();
+  useEffect(() => {
+    sb.from("clients").select("meeting_hosts,booking_url").eq("id", clientId).maybeSingle()
+      .then(({ data, error }) => setCfg(error || !data ? { erro: true }
+        : { hosts: (data.meeting_hosts || []).join("\n"), booking: data.booking_url || "" }), () => setCfg({ erro: true }));
+  }, [clientId]);
+  if (!cfg) return <div className="sub" style={{ margin: 0 }}>A carregar a agenda…</div>;
+  if (cfg.erro) return null;
+  const guardar = async () => {
+    if (await run(() => clientAgendaSave(clientId, { meeting_hosts: linhas(cfg.hosts), booking_url: cfg.booking.trim() || null }),
+      "Agenda guardada")) onSaved?.();
+  };
+  return (
+    <div className="panel" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <h3 style={{ margin: 0, fontSize: 15 }}>Agenda de marcações</h3>
+      <span className="sub" style={{ margin: 0, fontSize: 12 }}>Opcional. Com o link, a equipa OPERA marca reuniões ou visitas na agenda do consultor a partir da ficha da lead.</span>
+      <label className="f">Link da agenda de marcações do consultor
+        <input value={cfg.booking} onChange={(e) => setCfg({ ...cfg, booking: e.target.value })} placeholder="https://calendly.com/… ou outra agenda de marcações" />
+        {isGoogleShortLink(cfg.booking) && <span className="banner orange" style={{ margin: 0, fontSize: 12 }}>Este link curto do Google não abre dentro da ficha da lead (abre num separador novo). Para abrir lá dentro, abre o link no navegador e cola aqui o endereço completo, que começa por https://calendar.google.com/calendar/appointments/…</span>}</label>
+      <label className="f">Quem faz as reuniões ou as visitas (um por linha)
+        <textarea rows={3} value={cfg.hosts} onChange={(e) => setCfg({ ...cfg, hosts: e.target.value })} placeholder={"André\nSofia"} /></label>
+      <div className="actions" style={{ justifyContent: "flex-start" }}>
+        <button type="button" className="btn primary" disabled={busy} onClick={guardar}>Guardar agenda</button>
+      </div>
+    </div>
+  );
+}
 
 const TIPOS = [["texto", "Texto"], ["sim_nao", "Sim ou não"], ["escolha", "Escolha"]];
 const linhas = (t) => t.split("\n").map((x) => x.trim()).filter(Boolean);

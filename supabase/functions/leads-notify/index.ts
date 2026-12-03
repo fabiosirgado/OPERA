@@ -28,7 +28,7 @@ type Payload = {
   id: number; kind: "qualificada" | "nova_lead_do_cliente" | "reuniao" | "etapa" | "credito"; attempts: number; app_url: string | null; redirect_to: string | null;
   lead: { id: string; name: string; phone: string | null; email: string | null; source: string | null; interest: string | null;
           qualification: Record<string, string>; created_at: string; stage: string;
-          meeting_at?: string | null; meeting_with?: string | null; meeting_link?: string | null; reschedules?: number };
+          meeting_at?: string | null; meeting_with?: string | null; meeting_link?: string | null; meeting_kind?: string | null; reschedules?: number };
   // Cliente de setting B2B: o aviso de "qualificada" é o de reunião agendada, com os campos de qualificação do cliente.
   setting?: boolean; qual_fields?: string[];
   client: string; manager: { name: string | null; email: string | null } | null; pinned: string[]; to: string[];
@@ -47,6 +47,11 @@ type MsgPayload = {
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const QUAL = ["Objetivo", "Budget", "Prazo", "Financiamento", "Tem imóvel para vender", "Disponibilidade para visita"];
 
+// "quinta-feira, 04/12 às 15:00", na hora de Lisboa.
+const quandoLx = (iso: string) =>
+  new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", weekday: "long", day: "2-digit", month: "2-digit" }).format(new Date(iso))
+  + " às " + new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
 // Email em português de Portugal, sem hífenes no texto, simples para abrir bem em qualquer programa de email.
 export function render(p: Payload) {
   if (p.setting && p.kind === "qualificada") return renderSetting(p);
@@ -60,6 +65,11 @@ export function render(p: Payload) {
   const rows: [string, string][] = [
     ["Nome", l.name], ["Telefone", l.phone ?? ""], ["Email", l.email ?? ""], ["Interesse", l.interest ?? ""], ["Origem", l.source ?? ""],
     ...QUAL.filter((k) => l.qualification?.[k]).map((k) => [k, l.qualification[k]] as [string, string]),
+    // Reunião ou visita marcada pela OPERA na agenda do consultor (opcional).
+    ...(qualified && l.meeting_at ? [
+      [l.meeting_kind === "visita" ? "Visita marcada" : "Reunião marcada", quandoLx(l.meeting_at)],
+      ["Com", l.meeting_with ?? ""], [l.meeting_kind === "visita" ? "Local" : "Local ou ligação", l.meeting_link ?? ""],
+    ] as [string, string][] : []),
   ].filter(([, v]) => v);
   const table = rows.map(([k, v]) =>
     `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#0f172a"><b>${esc(v)}</b></td></tr>`).join("");
