@@ -427,21 +427,23 @@ function LineChart({ data, endsToday, unit }) {
 // Reativação por WhatsApp (vista OPERA): mensagens enviadas e o que as leads responderam, no mesmo período e cliente.
 function WaResumo({ w }) {
   const n = (v) => Number(v || 0);
+  const pl = (v, um, varios) => `${v} ${v === 1 ? um : varios}`;
+  const outras = n(w.escreveram) + n(w.mais_tarde) + n(w.ja_nao) + n(w.nao_contactar);
   return (
     <div className="panel s12">
       <h3>Reativação por WhatsApp</h3>
       <div className="sub" style={{ margin: "4px 0 10px", fontSize: 13 }}>
-        {n(w.leads_contactadas)} leads receberam mensagens no período · {n(w.automaticas_entregues)} mensagens automáticas entregues (respostas e pedidos de horário)</div>
+        {pl(n(w.leads_contactadas), "lead recebeu", "leads receberam")} a mensagem no período · {pl(n(w.automaticas_entregues), "mensagem automática entregue", "mensagens automáticas entregues")} (respostas e pedidos de horário)</div>
       <div className="dgrid" style={{ margin: 0 }}>
-        <div className="stat s3"><span>Mensagens de reativação</span><b>{n(w.modelos_entregues)}</b>
-          <small>Entregues de {n(w.modelos_enviados)} enviadas · {pct(n(w.modelos_lidos), n(w.modelos_entregues))} lidas{n(w.modelos_falhados) ? ` · ${n(w.modelos_falhados)} falhadas` : ""}</small></div>
+        <div className="stat s3"><span>Mensagens entregues</span><b>{n(w.modelos_entregues)}</b>
+          <small>De {n(w.modelos_enviados)} enviadas{n(w.modelos_falhados) ? ` · ${n(w.modelos_falhados)} não entregues` : ""} · {pct(n(w.modelos_lidos), n(w.modelos_entregues))} lidas</small></div>
         <div className="stat s3"><span>Responderam</span><b>{n(w.leads_responderam)}</b>
-          <small>{pct(n(w.leads_responderam), n(w.modelos_entregues))} das mensagens entregues{n(w.texto) ? ` · ${n(w.texto)} por escrito` : ""}</small></div>
+          <small>{pct(n(w.leads_responderam), n(w.leads_contactadas))} das leads que receberam</small></div>
         <div className="stat s3" style={{ borderColor: "#A7E3C0", background: "var(--greenSoft)" }}>
-          <span style={{ color: "var(--greenText)" }}>Reativadas</span><b style={{ color: "var(--greenText)" }}>{n(w.reativadas)}</b>
-          <small style={{ color: "var(--greenText)" }}>Disseram que sim · {n(w.reativadas_qualificadas)} já qualificadas</small></div>
-        <div className="stat s3"><span>Outras respostas</span><b>{n(w.mais_tarde) + n(w.ja_nao) + n(w.nao_contactar)}</b>
-          <small>{n(w.mais_tarde)} mais tarde · {n(w.ja_nao)} já não · {n(w.nao_contactar)} não querem contactos</small></div>
+          <span style={{ color: "var(--greenText)" }}>Disseram que sim</span><b style={{ color: "var(--greenText)" }}>{n(w.sim)}</b>
+          <small style={{ color: "var(--greenText)" }}>{n(w.qualificadas)} já {n(w.qualificadas) === 1 ? "qualificada" : "qualificadas"} (de quem disse sim ou escreveu)</small></div>
+        <div className="stat s3"><span>Outras respostas</span><b>{outras}</b>
+          <small>{n(w.escreveram)} escreveram (ligar) · {n(w.mais_tarde)} mais tarde · {n(w.ja_nao)} sem interesse · {n(w.nao_contactar)} não querem contactos</small></div>
       </div>
     </div>
   );
