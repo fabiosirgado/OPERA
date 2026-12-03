@@ -431,6 +431,23 @@ function writeAiNoteLater(callId: string) {
   if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job);
 }
 
+// Chamadas com resumo mas sem transcrição (a CloudTalk às vezes não envia o transcript.ready):
+// a cada evento que chega, pede outra vez a transcrição de algumas delas e, se vier, o Claude escreve a nota.
+function retryTranscriptsLater() {
+  if (!CT_ID || !CT_SECRET) return;
+  const job = (async () => {
+    const { data: ids } = await admin.rpc("leads_cloudtalk_sem_transcricao", { p_limit: 3 });
+    for (const callId of (ids ?? []) as string[]) {
+      const r = await storeCI(callId, "transcript");
+      console.log("leads-cloudtalk: transcrição pedida outra vez", r.status, JSON.stringify(r.shape));
+      if (r.status === "processado" && (r.shape as Obj | undefined)?.transcript) {
+        console.log("leads-cloudtalk: nota", (await writeAiNote(callId)).status);
+      }
+    }
+  })().catch((e) => console.error("leads-cloudtalk: repetir transcrição:", e instanceof Error ? e.message.slice(0, 200) : "erro"));
+  if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job);
+}
+
 // Telefone em E.164 (a CloudTalk exige-o). Números portugueses de 9 dígitos ganham o +351.
 export function e164(phone: string) {
   const raw = phone.trim();
@@ -510,6 +527,7 @@ async function webhook(req: Request) {
     await admin.from("cloudtalk_events")
       .update({ status: result.status, lead_id: result.lead_id ?? null, ...(result.status === "processado" ? {} : { payload: null }) })
       .eq("event_id", eventId);
+    retryTranscriptsLater();
     return json({ ok: true, ...result });
   } catch (e) {
     const message = e instanceof Error ? e.message : "erro";
