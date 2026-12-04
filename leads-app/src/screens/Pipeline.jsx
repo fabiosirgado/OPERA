@@ -220,6 +220,17 @@ export default function Pipeline({ ctx }) {
         </div>
       </div>
 
+      {(label || filters.mine) && (
+        <div className="banner orange" role="status" style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            <b>Filtro ligado:</b>{" "}
+            {[label && `só leads com a etiqueta "${labelOpts.find((x) => x.id === label)?.text ?? ""}"`, filters.mine && "só as minhas"].filter(Boolean).join(" e ")}.
+            {" "}As outras leads, incluindo as novas, não aparecem.
+          </span>
+          <button type="button" className="btn" onClick={() => { setPref("label", ""); if (filters.mine) setPref("mine", false); }}>Mostrar todas</button>
+        </div>
+      )}
+
       {opera ? (
         <>
           <div className="pills" role="group" aria-label="Filtrar por cliente">
