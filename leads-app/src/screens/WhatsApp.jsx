@@ -71,7 +71,7 @@ export default function WhatsApp() {
           Um cliente só recebe envios com WhatsApp ligado, consentimento verificado e o nome do consultor. Pré visualiza antes de ligar.
         </span>
         <div className="tbl"><table>
-          <thead><tr><th>Cliente</th><th>Consultor (nas mensagens)</th><th>Consentimento</th><th>Fim de semana</th><th>WhatsApp</th>
+          <thead><tr><th>Cliente</th><th>Consultor (nas mensagens)</th><th>Equipa do/da</th><th>Consentimento</th><th>Fim de semana</th><th>WhatsApp</th>
             <th className="n">Enviadas hoje</th><th className="n">Por enviar</th><th></th></tr></thead>
           <tbody>
             {(p.clientes ?? []).map((c) => (
@@ -104,16 +104,19 @@ export default function WhatsApp() {
         <div className="panel" style={{ flex: "1 1 340px", display: "flex", flexDirection: "column", gap: 10 }}>
           <h3>Modelos na Meta</h3>
           <div className="tbl"><table>
-            <thead><tr><th>Modelo</th><th>Nome</th><th>Estado</th></tr></thead>
+            <thead><tr><th>Modelo</th><th>Nome</th><th>Estado</th><th>Com do/da</th></tr></thead>
             <tbody>{(p.modelos ?? []).map((m) => (
               <tr key={m.code}><td>{MODELO[m.code] ?? m.code}</td><td style={{ fontSize: 12 }}>{m.name}</td>
-                <td style={{ color: m.status === "APPROVED" ? "var(--greenText)" : "#7C2D12" }}>{m.status === "APPROVED" ? "Aprovado" : m.status ? m.status : "Por verificar"}</td></tr>))}
+                <td style={{ color: m.status === "APPROVED" ? "var(--greenText)" : "#7C2D12" }}>{m.status === "APPROVED" ? "Aprovado" : m.status ? m.status : "Por verificar"}</td>
+                <td style={{ fontSize: 12, color: m.status_v2 === "APPROVED" ? "var(--greenText)" : "#7C2D12" }}>{!m.name_v2 ? "" : m.status_v2 === "APPROVED" ? "Aprovado" : m.status_v2 || "Por criar"}</td></tr>))}
             </tbody>
           </table></div>
-          <span style={{ fontSize: 12, color: "var(--mute2)" }}>Só os modelos aprovados são enviados. O estado é lido da Meta a cada 30 minutos.</span>
+          <span style={{ fontSize: 12, color: "var(--mute2)" }}>Só os modelos aprovados são enviados. O estado é lido da Meta a cada 30 minutos. Enquanto o modelo "com do/da" não estiver aprovado, sai o antigo (sempre "equipa do").</span>
           <div className="row">
             <button type="button" className="btn sm" disabled={busy} onClick={() => metaAcao("templates", "Estado dos modelos atualizado")}>Ler estado na Meta</button>
             <button type="button" className="btn sm" disabled={busy} onClick={() => metaAcao("estado")}>Verificar ligação</button>
+            {(p.modelos ?? []).some((m) => m.name_v2 && !m.status_v2) && (
+              <button type="button" className="btn sm" disabled={busy} onClick={() => metaAcao("criar_modelos", "Modelos com do/da pedidos à Meta")}>Criar modelos com do/da</button>)}
             <button type="button" className="btn sm" disabled={busy} onClick={() => metaAcao("configurar", "Pedido enviado à Meta")}>Configurar webhook</button>
           </div>
           {meta && <pre style={{ margin: 0, fontSize: 11, background: "#F8FAFC", border: "1px solid var(--line)", borderRadius: 8, padding: 10, overflowX: "auto", maxHeight: 220 }}>{JSON.stringify(meta, null, 2)}</pre>}
@@ -153,6 +156,9 @@ function ClienteLinha({ c, busy, prev, onPrev, onSet }) {
         <td><input aria-label={`Nome do consultor de ${c.name}`} value={nome} placeholder="Ex.: João Marafuz" style={{ minHeight: 34, border: "1px solid var(--line2)", borderRadius: 8, padding: "0 10px", width: 180 }}
           onChange={(e) => setNome(e.target.value)}
           onBlur={() => nome !== (c.wa_consultant_name ?? "") && onSet(c, { wa_consultant_name: nome }, "Nome do consultor guardado")} /></td>
+        <td><select aria-label={`Equipa do ou da ${c.name}`} value={c.wa_consultant_artigo ?? "do"} disabled={busy} style={{ minHeight: 34 }}
+          onChange={(e) => onSet(c, { wa_consultant_artigo: e.target.value }, `Fica "equipa ${e.target.value}"`)}>
+          <option value="do">do</option><option value="da">da</option></select></td>
         <td><input type="checkbox" aria-label="Consentimento verificado" checked={c.wa_consent_ok} disabled={busy}
           onChange={() => onSet(c, { wa_consent_ok: !c.wa_consent_ok, ...(c.wa_consent_ok ? { wa_enabled: false } : {}) }, c.wa_consent_ok ? "Consentimento retirado" : "Consentimento verificado")} /></td>
         <td><input type="checkbox" aria-label="Plano de fim de semana" checked={c.weekend_enabled} disabled={busy}
@@ -166,7 +172,7 @@ function ClienteLinha({ c, busy, prev, onPrev, onSet }) {
         <td><button type="button" className="link" disabled={busy} onClick={onPrev}>{prev ? "Fechar" : "Pré visualizar"}</button></td>
       </tr>
       {prev && (
-        <tr><td colSpan={8} style={{ background: "#F8FAFC" }}>
+        <tr><td colSpan={9} style={{ background: "#F8FAFC" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "6px 0" }}>
             <span style={{ fontSize: 13 }}><b>{prev.elegiveis}</b> leads elegíveis de {prev.candidatas} candidatas ·{" "}
               {Object.entries(prev.por_modelo).map(([k, n]) => `${MODELO[k] ?? k}: ${n}`).join(" · ") || "nenhuma por modelo"}</span>
