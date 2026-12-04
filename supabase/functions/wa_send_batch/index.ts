@@ -8,6 +8,8 @@
 //   { action: "templates" }   lê o estado dos modelos na Meta (GET /{WABA_ID}/message_templates)
 //   { action: "estado" }      número (qualidade, limite), apps subscritas na WABA
 //   { action: "configurar" }  subscreve a app à WABA e configura o webhook da app (campo messages)
+//   { action: "criar_modelos" } cria na Meta os modelos novos (wa_templates.name_v2): iguais aos antigos, mas com
+//                             "aqui é a equipa {{consultor}}", em que o consultor já leva o artigo ("da Patrícia Lucas")
 //
 // Segredos (Supabase, Edge Functions): WHATSAPP_ACCESS_TOKEN (utilizador de sistema da Meta) e WA_APP_SECRET
 // (só para "configurar"). Os ids da Meta e o token de verificação do webhook vêm da base de dados (wa_config).
@@ -61,6 +63,43 @@ async function syncTemplates(cfg: Cfg) {
   const pt = list.filter((t) => t.language === "pt_PT" || t.language?.startsWith("pt"));
   await db.rpc("wa_templates_atualizar", { p: pt.map((t) => ({ name: t.name, status: t.status, language: t.language })) });
   return pt;
+}
+
+// Modelos novos com o artigo do consultor na variável: copia o modelo antigo e só muda "equipa do {{consultor}}".
+type Comp = { type: string; text?: string; example?: { body_text_named_params?: { param_name: string; example: string }[] } & Record<string, unknown> } & Record<string, unknown>;
+async function criarModelosV2(cfg: Cfg) {
+  if (!cfg.waba_id || !TOKEN) throw new Error("Falta o WABA ID ou o WHATSAPP_ACCESS_TOKEN.");
+  const { data: rows, error } = await db.from("wa_templates").select("code,name,name_v2").not("name_v2", "is", null);
+  if (error) throw error;
+  const out: Record<string, unknown>[] = [];
+  for (const r of (rows ?? []) as { code: string; name: string; name_v2: string }[]) {
+    try {
+      const novo = await graph(`/${cfg.waba_id}/message_templates?name=${encodeURIComponent(r.name_v2)}&fields=name,status`);
+      if (((novo.data as { name: string }[]) ?? []).some((x) => x.name === r.name_v2)) { out.push({ modelo: r.name_v2, ja_existe: true }); continue; }
+      const got = await graph(`/${cfg.waba_id}/message_templates?name=${encodeURIComponent(r.name)}&fields=name,language,category,parameter_format,components`);
+      const t = ((got.data as { name: string; language: string; category: string; parameter_format?: string; components: Comp[] }[]) ?? [])
+        .find((x) => x.name === r.name);
+      if (!t) { out.push({ modelo: r.name_v2, erro: `Não encontrei o modelo ${r.name} na Meta.` }); continue; }
+      let mudou = false;
+      const components = t.components.map((c) => {
+        if (c.type !== "BODY" || !c.text?.includes("equipa do {{consultor}}")) return c;
+        mudou = true;
+        const params = c.example?.body_text_named_params?.map((p) => (p.param_name === "consultor" ? { ...p, example: `do ${p.example}` } : p));
+        return { ...c, text: c.text.replace("equipa do {{consultor}}", "equipa {{consultor}}"),
+                 ...(params ? { example: { ...c.example, body_text_named_params: params } } : {}) };
+      });
+      if (!mudou) { out.push({ modelo: r.name_v2, erro: `O modelo ${r.name} não tem "equipa do {{consultor}}".` }); continue; }
+      const res = await graph(`/${cfg.waba_id}/message_templates`, {
+        method: "POST",
+        body: JSON.stringify({ name: r.name_v2, language: t.language, category: t.category, parameter_format: t.parameter_format ?? "NAMED", components }),
+      });
+      out.push({ modelo: r.name_v2, id: res.id, estado: res.status });
+    } catch (e) {
+      out.push({ modelo: r.name_v2, erro: String((e as Error).message ?? e).slice(0, 300) });
+    }
+  }
+  await syncTemplates(cfg).catch(() => null);
+  return out;
 }
 
 function corpo(e: Envio) {
@@ -143,6 +182,7 @@ Deno.serve(async (req) => {
     if (!servidor && !(await isAdmin(req))) return json({ error: "Só o administrador." }, 403);
     const cfg = await config();
     if (action === "templates") return json({ modelos: await syncTemplates(cfg) });
+    if (action === "criar_modelos") return json({ criados: await criarModelosV2(cfg) });
     if (action === "estado") {
       const numero = cfg.phone_number_id
         ? await graph(`/${cfg.phone_number_id}?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,name_status,code_verification_status`).catch((e) => ({ erro: String(e.message) }))
