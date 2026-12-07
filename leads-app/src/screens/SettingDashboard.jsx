@@ -19,6 +19,8 @@ const pctN = (a, b) => (b ? (a / b) * 100 : null);
 const pct = (a, b) => { const v = pctN(a, b); return v == null ? "—" : `${v < 10 && v % 1 ? v.toFixed(1).replace(".", ",") : Math.round(v)}%`; };
 const n = (v) => Number(v || 0);
 const dec = (v) => (v == null ? "—" : String(v).replace(".", ","));
+const mmss = (s) => { if (s == null) return "—"; const t = Math.round(s); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+const hours = (s) => (s >= 3600 ? `${dec((s / 3600).toFixed(1))} h` : `${Math.round(s / 60)} min`);
 const dataCurta = (iso) => new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "2-digit" }).format(new Date(`${iso}T12:00:00`));
 
 // Conversões do funil (fórmulas da especificação).
@@ -71,6 +73,12 @@ export default function SettingDashboard({ ctx }) {
   const rangeOk = range.from && range.to && range.from <= range.to;
   const [d, setD] = useState(null);
   const [run, busy] = useAction();
+  // Atualiza sozinho a cada minuto enquanto o ecrã está à vista.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => { if (document.visibilityState === "visible") setTick((x) => x + 1); }, 60e3);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     if (period === "custom" && !rangeOk) return;
@@ -82,9 +90,11 @@ export default function SettingDashboard({ ctx }) {
       if (error) throw error;
       setD(data);
     });
-  }, [client, manager, origem, period, range.from, range.to, rangeOk, opera, ctx.version, run]);
+  }, [client, manager, origem, period, range.from, range.to, rangeOk, opera, ctx.version, tick, run]);
 
   const f = d?.funil || {};
+  const a = d?.atividade || {};
+  const po = d?.por_origem || {};
   const t = taxas(f);
   const settingClients = d?.clientes || [];
   const clientName = opera ? settingClients.find((c) => c.id === client)?.name : clients[0]?.name;
@@ -161,7 +171,30 @@ export default function SettingDashboard({ ctx }) {
           {opera && <Tile lbl="Taxa de agendamento" val={t.agendamento} sub="Agendadas / atendidas" />}
           <Tile lbl="Taxa de comparência" val={t.comparencia} sub={opera ? "Realizadas / agendadas" : `${n(f.realizadas)} reuniões realizadas`} />
           {opera ? <Tile lbl="Taxa de fecho" val={t.fecho} sub="Fechados / realizadas" /> : <Tile lbl="Negócios fechados" val={n(f.fechados)} sub={`Taxa de fecho ${t.fecho}`} />}
-          {opera ? <Tile lbl="Lead a negócio" val={t.negocio} sub="Fechados / recebidas" /> : <Tile lbl="Contactos realizados" val={n(d.atividade?.contactos)} sub="Feitos pela OPERA em vosso nome" />}
+          {opera ? <Tile lbl="Lead a negócio" val={t.negocio} sub="Fechados / recebidas" /> : <Tile lbl="Leads recebidas" val={n(f.recebidas)} sub="Entraram no período" />}
+        </div>
+
+        <div className="op-sec">Contactos <small>· chamadas e mensagens feitas pela OPERA no período</small></div>
+        <div className="op-tiles">
+          <Tile lbl="Contactos feitos" val={n(a.contactos)}
+            sub={n(a.whatsapp) ? `${n(a.chamadas)} chamadas e ${n(a.whatsapp)} mensagens de WhatsApp` : "Chamadas feitas e mensagens enviadas"} />
+          <Tile lbl="Chamadas feitas" val={n(a.chamadas)}
+            sub={`A ${n(a.leads_chamadas)} leads · ${n(a.leads_chamadas) ? dec((n(a.chamadas) / n(a.leads_chamadas)).toFixed(1)) : "0"} por lead`} />
+          <Tile lbl="Chamadas atendidas" val={n(a.atendidas)} sub={`${pct(n(a.atendidas), n(a.chamadas))} das chamadas · 10 s ou mais`} />
+          <Tile lbl="Tentativas" val={n(a.tentativas)} sub={`${pct(n(a.tentativas), n(a.chamadas))} · não atendidas ou com menos de 10 s`} />
+          <Tile lbl="Conversas" val={n(a.conversas)} sub="Atendidas com 1 min ou mais" />
+          <Tile lbl="Tempo médio de conversa" val={mmss(a.conversa_media_s)} sub={`Mediana ${mmss(a.conversa_mediana_s)}`} />
+          <Tile lbl="Horas em chamada" val={hours(n(a.telefone_s))}
+            sub={`${hours(n(a.telefone_out_s))} em chamadas feitas, ${hours(n(a.telefone_in_s))} em recebidas`} />
+        </div>
+
+        <div className="op-sec">Leads e base de dados <small>· leads que entraram no período, por origem</small></div>
+        <div className="op-tiles">
+          <Tile lbl="Leads novas" val={n(po.nova?.recebidas)} sub="Inbound (Meta, site, referências)" />
+          <Tile lbl="Leads reativadas" val={n(po.reativada?.recebidas)} sub="Voltaram a pedir contacto" />
+          <Tile lbl="Leads da base de dados" val={n(po.bd?.recebidas)} sub="Importadas para trabalhar" />
+          <Tile lbl="BD trabalhadas" val={n(a.bd_trabalhadas)} sub="Leads BD com chamada ou mensagem no período" />
+          <Tile lbl="Recuperadas da BD" val={n(a.recuperadas_bd)} sub={`Reuniões agendadas · ${pct(n(a.recuperadas_bd), n(a.bd_trabalhadas))} das BD trabalhadas`} cls={n(a.recuperadas_bd) ? "op-good" : ""} />
         </div>
 
         {!opera && (
@@ -231,7 +264,6 @@ export default function SettingDashboard({ ctx }) {
             <div className="op-card"><h2>Atividade</h2>
               <div className="note">Trabalho da OPERA no período.</div>
               <div className="act">
-                <div><span>Contactos realizados</span><b>{n(d.atividade?.contactos)}</b><small>Chamadas e mensagens</small></div>
                 <div><span>Tentativas por lead</span><b>{dec(d.atividade?.tentativas_por_lead)}</b><small>Média</small></div>
                 <div><span>Follow ups em atraso</span><b className={n(d.atividade?.followups_atraso) ? "op-bad" : ""}>{n(d.atividade?.followups_atraso)}</b><small>A tratar hoje</small></div>
                 <div><span>Lead a reunião</span><b>{d.atividade?.lead_a_reuniao_dias != null ? `${dec(d.atividade.lead_a_reuniao_dias)} dias` : "—"}</b><small>Tempo médio</small></div>
