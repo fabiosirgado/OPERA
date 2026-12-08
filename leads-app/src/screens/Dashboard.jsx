@@ -237,6 +237,9 @@ function ManagersActivity({ a }) {
   const days = a.days.filter((x) => !who || x.user_id === who);
   const pmax = Math.max(1, ...days.map((x) => x.pausas_s || 0));
   const occ = (o) => <span className={`status ${o >= 0.75 ? "st-good" : o >= 0.5 ? "st-warn" : "st-bad"}`}>{Math.round(o * 100)}%</span>;
+  // Parte do tempo ativo passada em conversa (o resto é a chamar, a registar e a mudar de lead).
+  const talkPct = (t, act) => (t == null || !act ? "—" : `${Math.round((t / act) * 100)}%`);
+  const perClient = (a.per_client || []).filter((x) => !who || x.user_id === who);
   return (
     <div className="panel s12"><h3>Ocupação dos gestores</h3>
       <div className="sub" style={{ margin: "4px 0", fontSize: 13 }}>
@@ -246,11 +249,14 @@ function ManagersActivity({ a }) {
         <>
           <div className="tbl"><table>
             <thead><tr><th>Gestor</th><th className="n">Dias com chamadas</th><th className="n">Chamadas</th><th className="n">Conversas</th>
-              <th className="n">Ao telefone por dia</th><th className="n">Tempo ativo por dia</th><th className="n">Ocupação média</th><th className="n">Total ativo</th></tr></thead>
+              <th className="n">Clientes</th><th className="n">Ao telefone por dia</th><th className="n">Em conversa por dia</th><th className="n">Conversa no tempo ativo</th>
+              <th className="n">Tempo ativo por dia</th><th className="n">Ocupação média</th><th className="n">Total ativo</th></tr></thead>
             <tbody>{a.per_user.map((u) => (
               <tr key={u.user_id}><td><button type="button" className="link" onClick={() => setWho(who === u.user_id ? "" : u.user_id)}>{u.name}</button></td>
                 <td className="n">{u.dias}</td><td className="n">{u.chamadas}</td><td className="n">{u.conversas}</td>
-                <td className="n">{hm(u.phone_day_s)}</td><td className="n"><b>{hm(u.active_day_s)}</b></td><td className="n">{occ(u.ocupacao)}</td><td className="n">{hm(u.active_s)}</td></tr>))}</tbody>
+                <td className="n">{u.clientes ?? "—"}</td><td className="n">{hm(u.phone_day_s)}</td>
+                <td className="n"><b>{u.talk_day_s == null ? "—" : hm(u.talk_day_s)}</b></td><td className="n">{talkPct(u.talk_day_s, u.active_day_s)}</td>
+                <td className="n"><b>{hm(u.active_day_s)}</b></td><td className="n">{occ(u.ocupacao)}</td><td className="n">{hm(u.active_s)}</td></tr>))}</tbody>
           </table></div>
           <h3 style={{ margin: "16px 0 4px" }}>Dia a dia{who ? ` · ${a.per_user.find((u) => u.user_id === who)?.name}` : ""}</h3>
           <div className="sub" style={{ margin: "0 0 10px", fontSize: 13 }}>Carrega no nome de um gestor para ver só os dias dele.
@@ -266,17 +272,32 @@ function ManagersActivity({ a }) {
           </div>
           <div className="tbl" style={{ marginTop: 12 }}><table>
             <thead><tr>{!who && <th>Gestor</th>}<th>Dia</th><th className="n">Primeira</th><th className="n">Última</th><th className="n">Tempo ativo</th><th className="n">Ocupação</th>
-              <th className="n">Ao telefone</th><th className="n">Chamadas</th><th className="n">Conversas</th><th className="n">Almoço</th><th className="n">Nº de pausas</th><th className="n">Tempo em pausa</th></tr></thead>
+              <th className="n">Ao telefone</th><th className="n">Em conversa</th><th className="n">Chamadas</th><th className="n">Conversas</th><th className="n">Almoço</th><th className="n">Nº de pausas</th><th className="n">Tempo em pausa</th></tr></thead>
             <tbody>{days.map((x) => (
               <tr key={`${x.user_id}-${x.dia}`}>{!who && <td>{x.name}</td>}
                 <td style={{ whiteSpace: "nowrap" }}>{fmtDia(x.dia)}{x.em_curso ? <div className="sub" style={{ margin: 0, fontSize: 12 }}>em curso</div> : ""}</td>
                 <td className="n">{x.primeira}</td><td className="n">{x.ultima}</td>
                 <td className="n"><b>{hm(x.active_s)}</b></td><td className="n">{occ(x.ocupacao)}</td>
-                <td className="n">{hm(x.phone_s)}</td><td className="n">{x.chamadas}</td><td className="n">{x.conversas}</td>
+                <td className="n">{hm(x.phone_s)}</td><td className="n">{x.talk_s == null ? "—" : hm(x.talk_s)}</td><td className="n">{x.chamadas}</td><td className="n">{x.conversas}</td>
                 <td className="n" style={{ whiteSpace: "nowrap" }}>{x.almoco_de
                   ? <span style={x.almoco_s > 3600 ? { color: "var(--redText)", fontWeight: 600 } : undefined}>{hm(x.almoco_s)}</span> : "—"}</td>
                 <td className="n"><b>{x.pausas}</b></td><td className="n" style={{ whiteSpace: "nowrap" }}>{x.pausas ? hm(x.pausas_s) : "—"}</td></tr>))}</tbody>
           </table></div>
+          {perClient.length > 0 && (
+            <>
+              <h3 style={{ margin: "16px 0 4px" }}>Conversa por cliente{who ? ` · ${a.per_user.find((u) => u.user_id === who)?.name}` : ""}</h3>
+              <div className="sub" style={{ margin: "0 0 10px", fontSize: 13 }}>Tempo em conversa com as leads de cada cliente no período (só chamadas atendidas, sem o tempo a chamar),
+                e a parte que cada cliente leva da conversa do gestor. Mostra o peso real de cada cliente na carteira.</div>
+              <div className="tbl"><table>
+                <thead><tr>{!who && <th>Gestor</th>}<th>Cliente</th><th className="n">Chamadas</th><th className="n">Atendidas</th><th className="n">Leads contactadas</th>
+                  <th className="n">Em conversa</th><th className="n">Parte da conversa do gestor</th></tr></thead>
+                <tbody>{perClient.map((x) => (
+                  <tr key={`${x.user_id}-${x.client_id}`}>{!who && <td>{x.name}</td>}<td>{x.client}</td>
+                    <td className="n">{x.chamadas}</td><td className="n">{x.atendidas}</td><td className="n">{x.leads}</td>
+                    <td className="n"><b>{hm(x.talk_s)}</b></td><td className="n">{x.talk_share == null ? "—" : `${Math.round(x.talk_share * 100)}%`}</td></tr>))}</tbody>
+              </table></div>
+            </>
+          )}
         </>
       )}
     </div>
