@@ -177,7 +177,7 @@ export default function Fila({ ctx }) {
     setMsg({ texto: "Voltaste à lead anterior. Se lhe deste um resultado, corrige-o na ficha (etapa ou tarefas)." });
     goTop();
   };
-  const ligar = () => (cur ? (setLigouId(cur.lead_id), run(() => callLead({ id: cur.lead_id, phone: cur.phone }),
+  const ligar = () => (cur ? (pausaId.current && retomar(), setLigouId(cur.lead_id), run(() => callLead({ id: cur.lead_id, phone: cur.phone }),
     (via) => (via === "cloudtalk" ? `A CloudTalk vai ligar-te primeiro e depois a ${cur.name}` : `A ligar a ${cur.name}`))
     .then((ok) => { if (ok) ctx.onChanged(); return ok; })) : Promise.resolve(false));
 
@@ -230,7 +230,7 @@ export default function Fila({ ctx }) {
   const pausar = async (motivo) => {
     setEscolherPausa(false); pararPower();
     try { pausaId.current = await pausaAbrir(motivo); } catch { pausaId.current = null; }
-    setMsg({ texto: `Em pausa: ${motivo}. Carrega em Retomar Power para voltar.` });
+    setMsg({ texto: `Em pausa: ${motivo}. Carrega em Retomar quando voltares.` });
   };
   const retomar = async () => {
     const id = pausaId.current; pausaId.current = null;
@@ -340,17 +340,18 @@ export default function Fila({ ctx }) {
       <div className="row" style={{ alignItems: "center" }}>
         <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { setPower(!power); setEscolherPausa(false); retomar(); }}>
           Power {power ? "ligado" : "desligado"}</button>
-        {power && (pausa
-          ? <button type="button" className="btn sm primary" onClick={retomar}>Retomar Power</button>
-          : <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>)}
-        {power && escolherPausa && (
+        {pausa
+          ? <button type="button" className="btn sm primary" onClick={retomar}>{power ? "Retomar Power" : "Retomar"}</button>
+          : <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>}
+        {escolherPausa && (
           <span className="chips">
             {MOTIVOS_PAUSA.map((m) => <button key={m} type="button" className="chip" onClick={() => pausar(m)}>{m}</button>)}
             <button type="button" className="link" onClick={() => setEscolherPausa(false)}>Cancelar</button>
           </span>)}
         <span style={{ fontSize: 12, color: "var(--mute)" }}>
-          {power ? "A fila liga sozinha: não atendidas ficam registadas e seguem; nas atendidas escolhes o resultado e a próxima começa 3 segundos depois."
-            : "Liga o Power para a fila ligar sozinha, uma lead de cada vez."}</span>
+          {pausa ? "Em pausa: carrega em Retomar quando voltares (ligar a uma lead também retoma)."
+            : power ? "A fila liga sozinha: não atendidas ficam registadas e seguem; nas atendidas escolhes o resultado e a próxima começa 3 segundos depois."
+            : "Liga o Power para a fila ligar sozinha, uma lead de cada vez. Sempre que parares, carrega em Pausar e escolhe o motivo."}</span>
       </div>
 
       {mode && (
