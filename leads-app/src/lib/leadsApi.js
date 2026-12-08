@@ -135,6 +135,9 @@ export async function callLead(lead) {
   await registerCall(lead.id, { via: "telefone" });
   return "telefone";
 }
+// Modo Power da Fila: a última chamada registada de uma lead (vem do webhook da CloudTalk quando a chamada acaba).
+export const ultimaChamada = (leadId) => must(sb.from("lead_events").select("id, created_at, meta").eq("lead_id", leadId).eq("type", "call")
+  .order("created_at", { ascending: false }).limit(1)).then((r) => r[0] || null);
 export const callRecording = (callId) => cloudtalk({ action: "recording", call_id: callId }, true);
 export const callAnalysis = (callId) => cloudtalk({ action: "ci", call_id: callId });
 // Nota da chamada escrita pelo Claude a partir da transcrição (pede outra vez, mesmo que já exista).

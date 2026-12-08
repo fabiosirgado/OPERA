@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, updateLead } from "../lib/leadsApi.js";
+import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, ultimaChamada, updateLead } from "../lib/leadsApi.js";
 import { meetingIso } from "../lib/setting.js";
 import { dueFrom, fmtDate, localInput } from "../lib/format.js";
 import { Modal, useAction } from "../ui/feedback.jsx";
@@ -177,9 +177,9 @@ export default function Fila({ ctx }) {
     setMsg({ texto: "Voltaste à lead anterior. Se lhe deste um resultado, corrige-o na ficha (etapa ou tarefas)." });
     goTop();
   };
-  const ligar = () => cur && (setLigouId(cur.lead_id), run(() => callLead({ id: cur.lead_id, phone: cur.phone }),
+  const ligar = () => (cur ? (setLigouId(cur.lead_id), run(() => callLead({ id: cur.lead_id, phone: cur.phone }),
     (via) => (via === "cloudtalk" ? `A CloudTalk vai ligar-te primeiro e depois a ${cur.name}` : `A ligar a ${cur.name}`))
-    .then((ok) => ok && ctx.onChanged()));
+    .then((ok) => { if (ok) ctx.onChanged(); return ok; })) : Promise.resolve(false));
 
   // Antes de desqualificar grava o motivo (obrigatório em todos os clientes); no setting, antes de agendar grava os dados da reunião.
   const curSetting = !!cur && ctx.setting.isSetting(cur.client_id);
@@ -204,6 +204,77 @@ export default function Fila({ ctx }) {
       goTop();
     });
   };
+
+  // Modo Power (pedido do Fábio, 2026-12-08): a Fila liga sozinha. Antes de cada chamada há 3 segundos para pausar.
+  // Quando a chamada acaba, a CloudTalk regista-a (webhook): se não foi atendida, o "Não atendeu" fica registado sozinho
+  // e a cadência de sempre agenda a próxima tentativa; se foi atendida, o gestor escolhe o resultado e a próxima chamada
+  // começa 3 segundos depois. "Número errado" desqualifica logo com o motivo "Contacto errado".
+  // Fica ligado ou desligado em cada computador (guardado no navegador); por defeito está desligado.
+  const [power, setPowerState] = useState(() => { try { return localStorage.getItem("opera_fila_power") === "1"; } catch { return false; } });
+  const setPower = (v) => { setPowerState(v); try { localStorage.setItem("opera_fila_power", v ? "1" : "0"); } catch { /* sem armazenamento */ } };
+  const [pausa, setPausa] = useState(false);
+  const [contagem, setContagem] = useState(null);
+  const [aguarda, setAguarda] = useState(null); // { leadId, prevId, desde }: à espera do registo da chamada
+  const [atendida, setAtendida] = useState(null);
+  const [visivel, setVisivel] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const f = () => setVisivel(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, []);
+  const pararPower = (texto) => { setPausa(true); setContagem(null); if (texto) setMsg({ texto }); };
+
+  const ligarPower = async () => {
+    if (!cur) return;
+    const leadId = cur.lead_id;
+    let prevId = null;
+    try { prevId = (await ultimaChamada(leadId))?.id ?? null; } catch { /* segue sem referência */ }
+    setAguarda({ leadId, prevId, desde: Date.now() });
+    const ok = await ligar();
+    if (!ok) { setAguarda(null); pararPower("A chamada não arrancou: o Power ficou em pausa. Liga à mão ou retoma o Power."); }
+  };
+
+  // Contagem de 3 segundos antes de ligar à lead que está aberta (só com a janela à vista e sem nada a meio).
+  const podeLigar = power && !pausa && !!cur?.phone && !busy && !aguarda && !pick && outroMotivo === null
+    && ligouId !== cur?.lead_id && atendida !== cur?.lead_id;
+  useEffect(() => {
+    if (!podeLigar || !visivel) { setContagem(null); return undefined; }
+    setContagem(3);
+    const t = setInterval(() => setContagem((n) => (n == null ? null : n - 1)), 1000);
+    return () => clearInterval(t);
+  }, [podeLigar, curId, visivel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (contagem === 0 && podeLigar) { setContagem(null); ligarPower(); }
+  }, [contagem]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // À espera do registo da chamada: pergunta a cada 3 segundos. Sem registo em 4 minutos, o Power pára e o gestor escolhe à mão.
+  useEffect(() => {
+    if (!aguarda) return undefined;
+    let vivo = true;
+    const ver = async () => {
+      if (!vivo) return;
+      if (curId !== aguarda.leadId) { setAguarda(null); return; }
+      if (Date.now() - aguarda.desde > 4 * 60e3) {
+        setAguarda(null); pararPower("Não chegou o registo da chamada da CloudTalk: escolhe o resultado à mão. O Power ficou em pausa.");
+        return;
+      }
+      let c = null;
+      try { c = await ultimaChamada(aguarda.leadId); } catch { return; }
+      if (!vivo || !c || c.id === aguarda.prevId) return;
+      setAguarda(null);
+      if (c.meta?.answered) {
+        setAtendida(aguarda.leadId);
+        setMsg({ texto: "Chamada atendida: escolhe o resultado. A próxima chamada começa 3 segundos depois." });
+      } else if (!pick) {
+        resultado("nao_atendeu");
+      }
+    };
+    const t = setInterval(ver, 3000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [aguarda, curId, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (atendida && atendida !== curId) setAtendida(null); }, [curId, atendida]);
+
+  const numeroErrado = () => { setAguarda(null); resultado("desqualificada", null, "Desqualificada: Contacto errado (número errado ou não atribuído)", { desq_reason: "Contacto errado" }); };
 
   const waiting = queue.filter((q) => q.grupo_ordem <= 3).length;
   const grupoLabel = (q) => (q.grupo_ordem >= 4 ? `${q.grupo} · ${q.client_name}` : q.grupo);
@@ -250,6 +321,17 @@ export default function Fila({ ctx }) {
           <button key={c.id} type="button" className={`pill ${mode === c.id ? "on" : ""}`} onClick={() => trocar(c.id)}>
             <span className="dot" style={{ width: 8, height: 8, flex: "0 0 8px", background: c.color }}></span>{c.name}</button>
         ))}
+      </div>
+
+      <div className="row" style={{ alignItems: "center" }}>
+        <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { setPower(!power); setPausa(false); setMsg(null); }}>
+          Power {power ? "ligado" : "desligado"}</button>
+        {power && (pausa
+          ? <button type="button" className="btn sm primary" onClick={() => { setPausa(false); setMsg(null); }}>Retomar Power</button>
+          : <button type="button" className="btn sm" onClick={() => pararPower()}>Pausar</button>)}
+        <span style={{ fontSize: 12, color: "var(--mute)" }}>
+          {power ? "A fila liga sozinha: não atendidas ficam registadas e seguem; nas atendidas escolhes o resultado e a próxima começa 3 segundos depois."
+            : "Liga o Power para a fila ligar sozinha, uma lead de cada vez."}</span>
       </div>
 
       {mode && (
@@ -300,6 +382,18 @@ export default function Fila({ ctx }) {
                   <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--mute2)" }}>Posição {pos} de {queue.length}</span>
                 </div>
               )}
+              {power && !pausa && cur && !cur.phone && !aguarda && (
+                <div className="banner orange" style={{ margin: 0 }}>Esta lead não tem telefone: o Power não consegue ligar. Carrega em Seguinte ou trata-a à mão.</div>
+              )}
+              {power && (contagem != null || aguarda) && (
+                <div className="banner blue" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: 0 }}>
+                  <span style={{ flex: 1, minWidth: 200 }}>{aguarda
+                    ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender.</>
+                    : <><b>A ligar a {cur?.name} em {contagem}…</b></>}</span>
+                  {!aguarda && <button type="button" className="btn sm" onClick={() => pararPower()}>Pausar</button>}
+                  {!aguarda && <button type="button" className="btn sm dark" onClick={() => { setContagem(null); ligarPower(); }}>Ligar já</button>}
+                </div>
+              )}
               <div className="row">
                 <button type="button" className="btn" disabled={busy || !history.length} onClick={voltar}>Voltar atrás</button>
                 <button type="button" className="btn primary" style={{ flex: 1, minWidth: 180, justifyContent: "center" }}
@@ -317,6 +411,8 @@ export default function Fila({ ctx }) {
                       ? <button type="button" className="btn sm green" disabled={busy} onClick={() => setPick("reuniao")}>Agendar reunião</button>
                       : <button type="button" className="btn sm green" disabled={busy} onClick={() => resultado("qualificada")}>Qualificada</button>}
                     <button type="button" className="btn sm" disabled={busy} style={{ color: "#B91C1C" }} onClick={() => setPick("desq")}>Desqualificar</button>
+                    <button type="button" className="btn sm" disabled={busy} style={{ color: "#B91C1C" }} onClick={numeroErrado}
+                      title="Número errado ou não atribuído: desqualifica já, com o motivo Contacto errado">Número errado</button>
                   </div>
                 </div>
               )}
@@ -409,6 +505,7 @@ export default function Fila({ ctx }) {
                 <span>7. Uma lead com tarefa marcada para mais tarde sai da fila e volta à hora certa.</span>
                 <span>8. Não atendeu 2 vezes seguidas: sai da fila à espera do WhatsApp. Volta à fila se alguém lhe marcar uma chamada ou follow up.</span>
                 <span>9. Leads de BD escolhidas à mão (com um cliente selecionado, "Escolher leads de BD") passam à frente da BD automática desse cliente, mesmo com 2 ou mais tentativas, dentro das leads do dia (25): as que não couberem entram nos dias seguintes. Saem da escolha quando lhes dás um resultado.</span>
+                <span>10. Power (botão por cima da fila): a fila liga sozinha, com 3 segundos para pausar antes de cada chamada. Se não atendem, o "Não atendeu" fica registado sozinho e segue a próxima. Se atendem, escolhes o resultado e a próxima começa 3 segundos depois. Número errado ou não atribuído: botão "Número errado", desqualifica com o motivo Contacto errado.</span>
               </div>
             </details>
             <PainelClientes resumo={resumo} busy={busy} onToggle={toggleAtiva} />
