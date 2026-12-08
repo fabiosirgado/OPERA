@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, ultimaChamada, updateLead } from "../lib/leadsApi.js";
+import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, pausaAbrir, pausaFechar, ultimaChamada, updateLead } from "../lib/leadsApi.js";
 import { meetingIso } from "../lib/setting.js";
 import { dueFrom, fmtDate, localInput } from "../lib/format.js";
 import { Modal, useAction } from "../ui/feedback.jsx";
@@ -223,6 +223,20 @@ export default function Fila({ ctx }) {
     return () => document.removeEventListener("visibilitychange", f);
   }, []);
   const pararPower = (texto) => { setPausa(true); setContagem(null); if (texto) setMsg({ texto }); };
+  // Pausa pedida pelo gestor: escolhe o motivo e fica registada (início e fim) para se medir o tempo fora de chamada.
+  const MOTIVOS_PAUSA = ["Almoço", "Pausa pessoal", "Mensagens e WhatsApp", "Falar com cliente", "Reunião interna", "Formação", "Outro"];
+  const [escolherPausa, setEscolherPausa] = useState(false);
+  const pausaId = useRef(null);
+  const pausar = async (motivo) => {
+    setEscolherPausa(false); pararPower();
+    try { pausaId.current = await pausaAbrir(motivo); } catch { pausaId.current = null; }
+    setMsg({ texto: `Em pausa: ${motivo}. Carrega em Retomar Power para voltar.` });
+  };
+  const retomar = async () => {
+    const id = pausaId.current; pausaId.current = null;
+    if (id) { try { await pausaFechar(id); } catch { /* fica aberta; não bloqueia o trabalho */ } }
+    setPausa(false); setMsg(null);
+  };
 
   const ligarPower = async () => {
     if (!cur) return;
@@ -235,7 +249,7 @@ export default function Fila({ ctx }) {
   };
 
   // Contagem de 3 segundos antes de ligar à lead que está aberta (só com a janela à vista e sem nada a meio).
-  const podeLigar = power && !pausa && !!cur?.phone && !busy && !aguarda && !pick && outroMotivo === null
+  const podeLigar = power && !pausa && !escolherPausa && !!cur?.phone && !busy && !aguarda && !pick && outroMotivo === null
     && ligouId !== cur?.lead_id && atendida !== cur?.lead_id;
   useEffect(() => {
     if (!podeLigar || !visivel) { setContagem(null); return undefined; }
@@ -324,11 +338,16 @@ export default function Fila({ ctx }) {
       </div>
 
       <div className="row" style={{ alignItems: "center" }}>
-        <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { setPower(!power); setPausa(false); setMsg(null); }}>
+        <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { setPower(!power); setEscolherPausa(false); retomar(); }}>
           Power {power ? "ligado" : "desligado"}</button>
         {power && (pausa
-          ? <button type="button" className="btn sm primary" onClick={() => { setPausa(false); setMsg(null); }}>Retomar Power</button>
-          : <button type="button" className="btn sm" onClick={() => pararPower()}>Pausar</button>)}
+          ? <button type="button" className="btn sm primary" onClick={retomar}>Retomar Power</button>
+          : <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>)}
+        {power && escolherPausa && (
+          <span className="chips">
+            {MOTIVOS_PAUSA.map((m) => <button key={m} type="button" className="chip" onClick={() => pausar(m)}>{m}</button>)}
+            <button type="button" className="link" onClick={() => setEscolherPausa(false)}>Cancelar</button>
+          </span>)}
         <span style={{ fontSize: 12, color: "var(--mute)" }}>
           {power ? "A fila liga sozinha: não atendidas ficam registadas e seguem; nas atendidas escolhes o resultado e a próxima começa 3 segundos depois."
             : "Liga o Power para a fila ligar sozinha, uma lead de cada vez."}</span>
@@ -390,7 +409,7 @@ export default function Fila({ ctx }) {
                   <span style={{ flex: 1, minWidth: 200 }}>{aguarda
                     ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender.</>
                     : <><b>A ligar a {cur?.name} em {contagem}…</b></>}</span>
-                  {!aguarda && <button type="button" className="btn sm" onClick={() => pararPower()}>Pausar</button>}
+                  {!aguarda && <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>}
                   {!aguarda && <button type="button" className="btn sm dark" onClick={() => { setContagem(null); ligarPower(); }}>Ligar já</button>}
                 </div>
               )}
@@ -404,7 +423,7 @@ export default function Fila({ ctx }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <span style={{ fontSize: 12, color: "var(--mute)", fontWeight: 600 }}>Resultado da chamada · o resto é automático</span>
                   <div className="row">
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => resultado("nao_atendeu")}>Não atendeu</button>
+                    {atendida !== curId && <button type="button" className="btn sm" disabled={busy} onClick={() => resultado("nao_atendeu")}>Não atendeu</button>}
                     <button type="button" className="btn sm" disabled={busy} onClick={() => setPick("tarde")}>Ligar mais tarde</button>
                     <button type="button" className="btn sm" disabled={busy} onClick={() => setPick("fu")}>Follow up</button>
                     {curSetting
