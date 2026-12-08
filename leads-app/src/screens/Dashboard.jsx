@@ -240,6 +240,7 @@ function ManagersActivity({ a }) {
   // Parte do tempo ativo passada em conversa (o resto é a chamar, a registar e a mudar de lead).
   const talkPct = (t, act) => (t == null || !act ? "—" : `${Math.round((t / act) * 100)}%`);
   const perClient = (a.per_client || []).filter((x) => !who || x.user_id === who);
+  const pausasMotivo = (a.pausas_motivo || []).filter((x) => !who || x.user_id === who);
   return (
     <div className="panel s12"><h3>Ocupação dos gestores</h3>
       <div className="sub" style={{ margin: "4px 0", fontSize: 13 }}>
@@ -283,6 +284,17 @@ function ManagersActivity({ a }) {
                   ? <span style={x.almoco_s > 3600 ? { color: "var(--redText)", fontWeight: 600 } : undefined}>{hm(x.almoco_s)}</span> : "—"}</td>
                 <td className="n"><b>{x.pausas}</b></td><td className="n" style={{ whiteSpace: "nowrap" }}>{x.pausas ? hm(x.pausas_s) : "—"}</td></tr>))}</tbody>
           </table></div>
+          <h3 style={{ margin: "16px 0 4px" }}>Pausas com motivo{who ? ` · ${a.per_user.find((u) => u.user_id === who)?.name}` : ""}</h3>
+          <div className="sub" style={{ margin: "0 0 10px", fontSize: 13 }}>As pausas que os gestores registam no Power da Fila, com o motivo escolhido. Uma pausa ainda aberta conta até agora.</div>
+          {pausasMotivo.length === 0 ? <div className="empty">Sem pausas registadas no período.</div> : (
+            <div className="tbl"><table>
+              <thead><tr>{!who && <th>Gestor</th>}<th>Motivo</th><th className="n">Pausas</th><th className="n">Tempo</th><th className="n">Média por pausa</th></tr></thead>
+              <tbody>{pausasMotivo.map((x) => (
+                <tr key={`${x.user_id}-${x.motivo}`}>{!who && <td>{x.name}</td>}
+                  <td>{x.motivo}{x.abertas ? <span className="sub" style={{ margin: "0 0 0 6px", fontSize: 12 }}>(em curso)</span> : ""}</td>
+                  <td className="n">{x.n}</td><td className="n"><b>{hm(x.s)}</b></td><td className="n">{hm(x.s / x.n)}</td></tr>))}</tbody>
+            </table></div>
+          )}
           {perClient.length > 0 && (
             <>
               <h3 style={{ margin: "16px 0 4px" }}>Conversa por cliente{who ? ` · ${a.per_user.find((u) => u.user_id === who)?.name}` : ""}</h3>
