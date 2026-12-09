@@ -438,15 +438,15 @@ export default function Fila({ ctx }) {
               )}
               {pick && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>{pick === "tarde" ? "Quando voltar a ligar?" : pick === "fu" ? "Próximo contacto" : pick === "reuniao" ? "Dados da reunião (todos obrigatórios)" : "Motivo"}</span>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{pick === "tarde" ? "Quando voltar a ligar?" : pick === "fu" ? "Próximo contacto" : pick === "reuniao" ? "Dados da reunião" : "Motivo"}</span>
                   {pick === "reuniao" && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end" }}>
                       <label className="f">Dia<input type="date" value={reuniao.date} onChange={(e) => setReuniao({ ...reuniao, date: e.target.value })} /></label>
                       <label className="f">Hora<input type="time" value={reuniao.time} onChange={(e) => setReuniao({ ...reuniao, time: e.target.value })} /></label>
                       <label className="f" style={{ flex: "1 1 160px" }}>Quem faz a reunião<input value={reuniao.with} placeholder="Ex.: Tomás" onChange={(e) => setReuniao({ ...reuniao, with: e.target.value })} /></label>
-                      <label className="f" style={{ flex: "2 1 240px" }}>Ligação<input value={reuniao.link} placeholder="https://…" onChange={(e) => setReuniao({ ...reuniao, link: e.target.value })} /></label>
-                      <button type="button" className="btn sm green" disabled={busy || !reuniao.date || !reuniao.time || !reuniao.with.trim() || !reuniao.link.trim()}
-                        onClick={() => resultado("qualificada", null, null, { meeting_at: meetingIso(reuniao.date, reuniao.time), meeting_with: reuniao.with.trim(), meeting_link: reuniao.link.trim() })}>Agendar e avisar cliente</button>
+                      <label className="f" style={{ flex: "2 1 240px" }}>Ligação (opcional)<input value={reuniao.link} placeholder="https://…" onChange={(e) => setReuniao({ ...reuniao, link: e.target.value })} /></label>
+                      <button type="button" className="btn sm green" disabled={busy || !reuniao.date || !reuniao.time || !reuniao.with.trim()}
+                        onClick={() => resultado("qualificada", null, null, { meeting_at: meetingIso(reuniao.date, reuniao.time), meeting_with: reuniao.with.trim(), meeting_link: reuniao.link.trim() || null })}>Agendar e avisar cliente</button>
                     </div>
                   )}
                   <div className="chips">

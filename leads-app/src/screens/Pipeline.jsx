@@ -159,7 +159,7 @@ export default function Pipeline({ ctx }) {
     // Desqualificada pede sempre o motivo; no setting, Reunião Agendada pede os dados da reunião. Abre a ficha para os indicar.
     const leadClient = Object.values(cols).flat().find((l) => l.id === leadId)?.client_id;
     if (stage.key === "desq" || (ctx.setting.isSetting(leadClient) && stage.key === "qualificada")) {
-      toast(stage.key === "qualificada" ? "Indica na ficha a data, quem faz a reunião e a ligação." : "Indica na ficha o motivo da desqualificação.");
+      toast(stage.key === "qualificada" ? "Indica na ficha a data e quem faz a reunião." : "Indica na ficha o motivo da desqualificação.");
       ctx.onOpenLead(leadId);
       return;
     }
