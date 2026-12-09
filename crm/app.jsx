@@ -124,7 +124,7 @@ const fotoFile = (f) => {
 const fmtEUR = (n) => Number(n || 0).toLocaleString("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const fmtDate = (d) => d.toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" });
 const fmtDateTime = (d) => `${d.toLocaleDateString("pt-PT")} ${d.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`;
-const pedidoTitle = (p) => (p.type === "Pedido Aberto" ? (p.customTitle || "Pedido Aberto") : p.type);
+const pedidoTitle = (p) => p.customTitle || p.type;
 // Pesquisa livre: ignora acentos/maiúsculas; todas as palavras têm de existir (em qualquer ordem) em qualquer campo do pedido.
 const normSearch = (v) => String(v == null ? "" : v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const pedidoMatches = (p, query) => {
@@ -800,8 +800,8 @@ function PedidoHeader({ pedido, onUpdateHeader }) {
   const [propDraft, setPropDraft] = useState(pedido.propertyId);
 
   const saveTitle = () => {
-    const isOpen = typeDraft === "Pedido Aberto";
-    onUpdateHeader({ type: typeDraft, customTitle: isOpen ? (titleDraft.trim() || "Pedido Aberto") : null });
+    const t = titleDraft.trim();
+    onUpdateHeader({ type: typeDraft, customTitle: t && t !== typeDraft ? t : null });
     setEditingTitle(false);
   };
   const saveProp = () => { onUpdateHeader({ propertyId: propDraft.trim() }); setEditingProp(false); };
@@ -816,10 +816,9 @@ function PedidoHeader({ pedido, onUpdateHeader }) {
               style={{ flex: "1 1 200px", background: C.surfaceRaised, border: `1px solid ${C.border}`, borderRadius: 6, padding: "7px 10px", color: C.text, fontSize: 14, fontWeight: 700 }}>
               {[...PRESET_TYPES, "Pedido Aberto"].map((t) => <option key={t} value={t}>{TYPE_ICONS[t] || "📄"} {t}</option>)}
             </select>
-            {typeDraft === "Pedido Aberto" && (
-              <input value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} autoFocus placeholder="Título do pedido"
-                style={{ flex: "2 1 200px", background: C.surfaceRaised, border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 10px", color: C.text, fontSize: 15, fontFamily: "Manrope, sans-serif", fontWeight: 700 }} />
-            )}
+            <input value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} autoFocus placeholder={`Título (vazio = ${typeDraft})`}
+              onKeyDown={(e) => { if (e.key === "Enter") saveTitle(); if (e.key === "Escape") setEditingTitle(false); }}
+              style={{ flex: "2 1 200px", background: C.surfaceRaised, border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 10px", color: C.text, fontSize: 15, fontFamily: "Manrope, sans-serif", fontWeight: 700 }} />
             <button onClick={saveTitle} style={{ background: C.accent, border: "none", borderRadius: 6, padding: "0 14px", color: "#fff", fontSize: 12, cursor: "pointer" }}>OK</button>
             <button onClick={() => setEditingTitle(false)} style={{ background: "transparent", border: `1px solid ${C.border}`, borderRadius: 6, padding: "0 12px", color: C.muted, fontSize: 12, cursor: "pointer" }}>Cancelar</button>
           </div>
@@ -828,7 +827,8 @@ function PedidoHeader({ pedido, onUpdateHeader }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
           <div style={{ fontFamily: "Manrope, sans-serif", fontWeight: 800, fontSize: 18, color: C.text }}>{pedidoTitle(pedido)}</div>
           <span onClick={() => { setTitleDraft(pedidoTitle(pedido)); setTypeDraft(pedido.type); setEditingTitle(true); }}
-            title="Mudar o tipo / título do pedido" style={{ cursor: "pointer", fontSize: 13, color: C.muted }}>✎</span>
+            title="Mudar o título / tipo do pedido" style={{ cursor: "pointer", fontSize: 13, color: C.muted }}>✎</span>
+          {pedido.customTitle && pedido.customTitle !== pedido.type && <span style={{ fontSize: 11, color: C.muted }}>{TYPE_ICONS[pedido.type] || "📄"} {pedido.type}</span>}
         </div>
       )}
 
@@ -885,13 +885,32 @@ function PedidoDetailInternal({ pedido, onClose, onReload, previousViewAt }) {
   };
   const archivePedido = () => { if (window.confirm("Arquivar este pedido?")) run(() => db.archivePedido(pedido.id)); };
   const unarchivePedido = () => run(() => db.unarchivePedido(pedido.id));
+  const changeStage = (s) => { if (s !== pedido.stage) run(() => db.updatePedidoStage(pedido.id, s)); };
 
   return (
     <PageBack onClose={onClose} eyebrow={pedido.client} maxWidth={820}>
       <PedidoHeader pedido={pedido} onUpdateHeader={(patch) => run(() => db.updatePedidoFields(pedido.id, patch))} />
 
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 11, color: C.muted, marginBottom: 6 }}>Etapa</div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {OP_STAGES.map((s) => {
+            const active = s === pedido.stage;
+            const color = STAGE_META[s].color;
+            return (
+              <button key={s} onClick={() => changeStage(s)} title={active ? "Etapa atual" : `Mudar para ${s}`}
+                style={{
+                  background: active ? color : "transparent", border: `1.5px solid ${active ? color : C.border}`, borderRadius: 999,
+                  padding: "5px 11px", color: active ? "#0b0d12" : C.text, fontSize: 12, fontWeight: active ? 800 : 600, cursor: active ? "default" : "pointer",
+                }}>
+                {STAGE_META[s].icon} {s}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div style={{ display: "flex", gap: 16, marginBottom: 20, fontSize: 12, color: C.muted, flexWrap: "wrap" }}>
-        <div><div style={{ marginBottom: 2 }}>Estado</div><div style={{ color: C.text }}>{pedido.stage}</div></div>
         <div><div style={{ marginBottom: 2 }}>Responsável</div><div style={{ color: C.text }}>{pedido.owner}</div></div>
         <div><div style={{ marginBottom: 2 }}>Prazo</div><div style={{ color: C.text }}>{fmtDateTime(pedido.due)}</div></div>
         {pedido.createdByName && <div><div style={{ marginBottom: 2 }}>Pedido por</div><div style={{ color: C.text }}>{pedido.createdByName}</div></div>}
@@ -2720,7 +2739,7 @@ function EquipaApp({ profile }) {
       await db.createPedido({
         client_id: newPedido.clientId,
         type: newPedido.type,
-        custom_title: newPedido.type === "Pedido Aberto" ? newPedido.customTitle.trim() : null,
+        custom_title: newPedido.customTitle.trim() || null,
         description: newPedido.description.trim(),
         property_id: newPedido.propertyId.trim() || null,
         stage: "Recebido",
@@ -2985,13 +3004,10 @@ function EquipaApp({ profile }) {
                   </div>
                 </div>
 
-                {newPedido.type === "Pedido Aberto" && (
-                  <>
-                    <div style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>Título do pedido</div>
-                    <input value={newPedido.customTitle} onChange={(e) => setNewPedido({ ...newPedido, customTitle: e.target.value })} placeholder="ex. Apoio para dossier de investidor"
-                      style={{ width: "100%", background: C.surfaceRaised, border: `1px solid ${C.border}`, borderRadius: 6, padding: "8px 10px", color: C.text, fontSize: 13, marginBottom: 12, boxSizing: "border-box" }} />
-                  </>
-                )}
+                <div style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>Título do pedido{newPedido.type === "Pedido Aberto" ? "" : " (opcional)"}</div>
+                <input value={newPedido.customTitle} onChange={(e) => setNewPedido({ ...newPedido, customTitle: e.target.value })}
+                  placeholder={newPedido.type === "Pedido Aberto" ? "ex. Apoio para dossier de investidor" : `ex. ${newPedido.type} - Rua das Flores 12`}
+                  style={{ width: "100%", background: C.surfaceRaised, border: `1px solid ${C.border}`, borderRadius: 6, padding: "8px 10px", color: C.text, fontSize: 13, marginBottom: 12, boxSizing: "border-box" }} />
 
                 <div style={{ fontSize: 12, color: C.muted, marginBottom: 6 }}>Descrição</div>
                 <textarea value={newPedido.description} onChange={(e) => setNewPedido({ ...newPedido, description: e.target.value })} rows={3} placeholder="Descreva o pedido..."
