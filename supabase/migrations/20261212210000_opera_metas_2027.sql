@@ -1,5 +1,5 @@
 -- Metas de 2027 do Dashboard Admin (o norte da OPERA): faturação, dinheiro libertado, meses de custos em caixa,
--- MRR e ticket médio. Só o nível 'total' vê.
+-- MRR, ticket médio e clientes por GL. Só o nível 'total' vê.
 -- O dinheiro libertado é o resultado do ano antes de impostos, sem descontar os custos pontuais marcados com
 -- meta_libertar (ex.: a fatura de 65.000€ paga com dinheiro libertado pela OPERA).
 
@@ -24,6 +24,7 @@ declare
   v_mrr numeric;
   v_clientes int;
   v_clientes_rec int;
+  v_gls int;
 begin
   if private.opera_nivel() is distinct from 'total' then raise exception 'Sem acesso às metas.'; end if;
 
@@ -53,6 +54,12 @@ begin
     from opera_contratos_metricas
    where estado = 'ativo' and current_date between data_inicio and fim_previsto;
 
+  -- GL em funções hoje: custos mensais ativos ou pontuais deste mês cujo nome começa por "Gestor de Leads".
+  select count(*) into v_gls from opera_custos
+   where descricao ilike 'Gestor de Leads%'
+     and ((tipo = 'mensal' and inicio <= current_date and (fim is null or fim >= current_date))
+       or (tipo = 'pontual' and date_trunc('month', inicio) = date_trunc('month', current_date)));
+
   return jsonb_build_object('metas', jsonb_build_array(jsonb_build_object(
     'ano', p_ano,
     'ate', v_ate,
@@ -68,6 +75,8 @@ begin
     'meses_caixa', case when v_fixos > 0 and v_saldo is not null then (v_saldo / v_fixos)::float8 end,
     'mrr', v_mrr::float8,
     'clientes', v_clientes,
+    'gls', v_gls,
+    'clientes_por_gl', case when v_gls > 0 then (v_clientes::float8 / v_gls) end,
     'ticket_medio', case when v_clientes_rec > 0 then (v_mrr / v_clientes_rec)::float8 end
   )));
 end $fn$;
