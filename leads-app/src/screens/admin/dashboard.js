@@ -11,7 +11,7 @@ const TAB_KEY = "opera-admin-separador";
 // Metas de 2027 (o norte da OPERA) e a curva mês a mês para chegar aos 500 mil € só com SA e setting.
 // MRR no fim de cada mês, faturação acumulada e dinheiro libertado acumulado (resultado antes de impostos).
 export const META_2027 = { faturacao: 500000, libertado: 100000, meses_caixa: 6, ticket: 1000 };
-const CURVA_MRR = [17400, 22000, 26600, 31100, 35300, 39800, 44000, 48500, 52700, 57300, 61500, 65400];
+export const CURVA_MRR = [17400, 22000, 26600, 31100, 35300, 39800, 44000, 48500, 52700, 57300, 61500, 65400];
 // Reuniões por semana que a curva pede: clientes novos do mês a 20% de conversão, a dividir por 4,33 semanas.
 const CURVA_NOVOS = [4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7];
 export const reunioesSemana = (mes) => Math.ceil(CURVA_NOVOS[mes] / 0.2 / 4.33);
@@ -215,40 +215,97 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
     f.style.background = color;
   }
   function metas() {
-    const r = one("resumo");
-    if (r) progress("bar-renov", r.taxa_renovacao, r.taxa_renovacao != null && r.taxa_renovacao < 0.8 ? "var(--color-bad)" : PAL[0]);
     const m = one("metas");
     const c = curva2027();
-    const set = (id, txt) => { const n = root.querySelector("#" + id); if (n) n.textContent = txt; };
-    const mark = (id, v) => { const n = root.querySelector(`#${id} .mark`); if (n) n.style.left = `calc(${Math.max(0, Math.min(100, v * 100))}% - 1px)`; };
+    const set = (id, txt, cls) => {
+      const n = root.querySelector("#" + id); if (!n) return;
+      n.textContent = txt; n.classList.remove("op-good", "op-bad"); if (cls) n.classList.add(cls);
+    };
+    const ok = (v) => (v ? "op-good" : "op-bad");
     set("meta-faturacao", eur.format(c.faturacao));
     set("meta-libertado", eur.format(c.libertado));
-    set("meta-mrr", eur.format(c.mrr));
-    set("meta-mrr-mes", c.antes ? "meta de janeiro de 2027" : "meta de " + MESES_L[c.mes] + " de 2027");
-    mark("bar-faturacao", c.faturacao / META_2027.faturacao);
-    mark("bar-libertado", c.libertado / META_2027.libertado);
-    const cor = (ok) => (ok ? PAL[0] : "var(--color-bad)");
     // Motores
     const metaReun = reunioesSemana(c.mes);
     set("meta-reunioes", String(metaReun));
     const fs = dataOf("funil_semanal");
     const sem = fs.status === "ok" && fs.data.length > 1 ? fs.data[fs.data.length - 2] : null;
     const reun = sem ? (Number(sem.r1) || 0) + (Number(sem.r2) || 0) : null;
-    set("m-reunioes", reun == null ? "—" : String(reun));
-    if (reun != null) progress("bar-reunioes", reun / metaReun, cor(reun >= metaReun));
-    const pr = one("periodo");
-    const metaConv = new Date() >= new Date(2027, 0, 1) ? 0.2 : 0.1;
-    if (pr && pr.conv_r1_fecho != null) progress("bar-conv", pr.conv_r1_fecho / metaConv, cor(pr.conv_r1_fecho >= metaConv));
-    const tl = dataOf("ttl_semanal");
-    const ttl = tl.status === "ok" && tl.data.length ? tl.data[tl.data.length - 1].ttl_mediano_min : null;
-    if (ttl != null) progress("bar-ttl", ttl > 0 ? Math.min(1, 15 / ttl) : 1, cor(ttl <= 15));
-    if (!m) return;
-    if (m.clientes_por_gl != null) progress("bar-gl", m.clientes_por_gl / 8, cor(m.clientes_por_gl >= 6 && m.clientes_por_gl <= 8));
-    progress("bar-caixa", (m.meses_caixa || 0) / META_2027.meses_caixa, cor(m.meses_caixa != null && m.meses_caixa >= META_2027.meses_caixa));
-    progress("bar-libertado", m.libertado / META_2027.libertado, cor(c.antes || m.libertado >= c.libertado));
-    progress("bar-faturacao", m.faturacao / META_2027.faturacao, cor(c.antes || m.faturacao >= c.faturacao));
-    progress("bar-mrr", m.mrr / c.mrr, cor(m.mrr >= c.mrr));
-    progress("bar-ticket", (m.ticket_medio || 0) / META_2027.ticket, cor(m.ticket_medio >= META_2027.ticket));
+    set("m-reunioes", reun == null ? "—" : String(reun), reun == null ? null : ok(reun >= metaReun));
+    if (m) {
+      const g = m.clientes_por_gl;
+      set("m-gl", g == null ? "—" : fmt("dec", g), g == null ? null : ok(g >= 6 && g <= 8));
+      if (!c.antes) {
+        const lib = root.querySelector("#mt-libertado [data-field='libertado']");
+        const fat = root.querySelector("#mt-faturacao [data-field='faturacao']");
+        if (lib) lib.classList.add(ok(m.libertado >= c.libertado));
+        if (fat) fat.classList.add(ok(m.faturacao >= c.faturacao));
+      }
+    }
+    roadmap(m, c);
+  }
+
+  // Roadmap 2027: trimestres, meses, MRR meta vs real, comercial, equipa e dinheiro.
+  function roadmap(m, c) {
+    const box = root.querySelector("#roadmap");
+    if (!box) return;
+    const real = (m && Array.isArray(m.mrr_meses)) ? m.mrr_meses : [];
+    const max = Math.max(CURVA_MRR[11], ...real.filter((v) => v != null));
+    const hoje = c.antes ? -1 : c.mes;
+    const cell = (cls, txt, col, title) => {
+      const d = document.createElement("div"); d.className = cls;
+      if (txt != null) d.textContent = txt;
+      if (col) d.style.gridColumn = col;
+      if (title) d.title = title;
+      return d;
+    };
+    const k = (v) => (v / 1000).toLocaleString("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const nodes = [];
+    nodes.push(cell("rm-lb", ""));
+    [["T1 · arranque", "2/5"], ["T2 · saída da Zome", "5/8"], ["T3 · escala", "8/11"], ["T4 · fecho do ano", "11/14"]]
+      .forEach(([t, col]) => nodes.push(cell("rm-q", t, col)));
+    nodes.push(cell("rm-lb", ""));
+    MESES.forEach((mm, i) => nodes.push(cell("rm-mh" + (i === hoje ? " hoje" : ""), i === hoje ? mm + " · hoje" : mm)));
+    nodes.push(cell("rm-lb", "Meta MRR (mil €)"));
+    CURVA_MRR.forEach((v) => nodes.push(cell("rm-v", k(v))));
+    nodes.push(cell("rm-lb", "MRR real (mil €)"));
+    CURVA_MRR.forEach((v, i) => {
+      const r = real[i];
+      nodes.push(cell("rm-v " + (r == null ? "rm-mut" : r >= v ? "op-good" : "op-bad"), r == null ? "·" : k(r)));
+    });
+    nodes.push(cell("rm-lb", ""));
+    CURVA_MRR.forEach((v, i) => {
+      const d = cell("rm-col" + (i === hoje ? " hoje" : ""));
+      const meta = document.createElement("div"); meta.className = "rm-meta"; meta.style.height = (v / max * 100) + "%";
+      d.appendChild(meta);
+      const r = real[i];
+      if (r != null) {
+        const rb = document.createElement("div"); rb.className = "rm-real" + (r >= v ? "" : " abaixo");
+        rb.style.height = Math.max(2, r / max * 100) + "%";
+        rb.title = `Real ${eur.format(r)} · meta ${eur.format(v)}`;
+        d.appendChild(rb);
+      }
+      d.title = d.title || `Meta ${eur.format(v)}`;
+      nodes.push(d);
+    });
+    nodes.push(cell("rm-sep"));
+    nodes.push(cell("rm-lb", "Comercial"));
+    [["4 a 5 fechos/mês · 5 a 6 reuniões/sem", "2/5"], ["5 a 6 fechos/mês · 6 a 7 reuniões/sem", "5/11"], ["7 fechos/mês · 9 reuniões/sem", "11/14"]]
+      .forEach(([t, col]) => nodes.push(cell("rm-pill c", t, col, t)));
+    nodes.push(cell("rm-lb", ""));
+    [["Preços novos nas renovações", "2/4"], ["Tráfego pago a produzir", "4/8"], ["Dois closers: Ana 5, Fábio 2 por mês", "8/14"]]
+      .forEach(([t, col]) => nodes.push(cell("rm-pill c", t, col, t)));
+    nodes.push(cell("rm-sep"));
+    nodes.push(cell("rm-lb", "Equipa (6 a 8 clientes por GL)"));
+    [["+1 GL", "2/3"], ["+1 GL", "3/4"], ["Gestão de operações", "4/6"], ["+1 GL", "6/7"], ["+1 GL", "7/9"], ["+1 GL", "10/11"], ["+1 GL", "12/14"]]
+      .forEach(([t, col]) => nodes.push(cell("rm-pill e", t, col, t)));
+    nodes.push(cell("rm-sep"));
+    nodes.push(cell("rm-lb", "Dinheiro libertado (acumulado)"));
+    nodes.push(cell("rm-v", "28 mil €", "2/5"));
+    nodes.push(cell("rm-v", "78 mil €", "5/8"));
+    nodes.push(cell("rm-pill d", "Fatura 65k", "8/9", "Fatura de 65.000 € paga pela Grabbingstars como custo"));
+    nodes.push(cell("rm-v", "100 mil €", "9/11"));
+    nodes.push(cell("rm-pill d", "6 meses de custos em caixa", "11/14", "Cerca de 130 mil € em caixa em dezembro"));
+    box.replaceChildren(...nodes);
   }
 
   function failed(box, d) {

@@ -72,20 +72,26 @@ export const TEMPLATE = `
         </ul>
       </div>
       <div class="op-card">
-        <h2>Metas 2027 · o norte da OPERA</h2>
-        <p class="note">Por ordem de prioridade: caixa, dinheiro libertado, faturação. O traço na barra marca onde devias estar hoje na curva dos 500 mil €.</p>
-        <div class="op-bar" id="bar-caixa"><div class="row"><span>Caixa: ${t("metas", "meses_caixa", "dec")} meses de custos fixos · meta 6</span></div><div class="track"><div class="fill"></div></div><div class="hint">Saldo de ${t("metas", "saldo", "eur")} sobre ${t("metas", "custos_fixos", "eur")}/mês de custos fixos de hoje.</div></div>
-        <div class="op-bar" id="bar-libertado"><div class="row"><span>Dinheiro libertado: ${t("metas", "libertado", "eur")} de 100.000 €</span></div><div class="track"><div class="fill"></div><div class="mark"></div></div><div class="hint">Resultado de 2027 antes de impostos. Custos marcados como "pago com dinheiro libertado" (a fatura de 65.000 € em julho) não o baixam: já pagos assim ${t("metas", "pago_com_libertado", "eur")}. Meta até hoje: <span class="b" id="meta-libertado">—</span>.</div></div>
-        <div class="op-bar" id="bar-faturacao"><div class="row"><span>Faturação 2027: ${t("metas", "faturacao", "eur")} de 500.000 €</span></div><div class="track"><div class="fill"></div><div class="mark"></div></div><div class="hint">Meta até hoje: <span class="b" id="meta-faturacao">—</span>. Já contratado para 2027: ${t("metas", "faturacao_contratada", "eur")}.</div></div>
-        <div class="op-bar" id="bar-mrr"><div class="row"><span>MRR: ${t("metas", "mrr", "eur")} · meta do mês <span class="b" id="meta-mrr">—</span></span></div><div class="track"><div class="fill"></div></div><div class="hint">Curva sem Growth: <span id="meta-mrr-mes">—</span>. Chega a 65.400 € em dezembro.</div></div>
-        <div class="op-bar" id="bar-ticket"><div class="row"><span>Ticket médio: ${t("metas", "ticket_medio", "eur", ' data-min="1000"')} · meta 1.000 € no mínimo</span></div><div class="track"><div class="fill"></div></div><div class="hint">MRR a dividir por ${t("metas", "clientes", "int")} clientes. A curva conta com 1.250 € nos clientes novos.</div></div>
-        <h3 class="op-sub">Motores</h3>
-        <div class="op-bar" id="bar-reunioes"><div class="row"><span>Reuniões na semana passada: <span class="b" id="m-reunioes">—</span> · meta <span class="b" id="meta-reunioes">—</span></span></div><div class="track"><div class="fill"></div></div><div class="hint">R1 e R2 da OPERA. A meta vem dos fechos que a curva pede a 20% de conversão; a tua meta de 15 a 20 por semana dá folga.</div></div>
-        <div class="op-bar" id="bar-conv"><div class="row"><span>Conversão reunião → fecho: ${t("periodo", "conv_r1_fecho", "pct", ` data-min="${META_CONV}"`)} · meta ${META_CONV_TXT}</span></div><div class="track"><div class="fill"></div></div><div class="hint">No período escolhido em cima.</div></div>
-        <div class="op-bar" id="bar-gl"><div class="row"><span>Clientes por GL: ${t("metas", "clientes_por_gl", "dec")} · meta 6 a 8</span></div><div class="track"><div class="fill"></div></div><div class="hint">${t("metas", "clientes", "int")} clientes ativos para ${t("metas", "gls", "int")} GL em funções (custos "Gestor de Leads" deste mês). Abaixo de 6 a margem sofre; acima de 8 a entrega sofre.</div></div>
-        <div class="op-bar" id="bar-ttl"><div class="row"><span>Time to Lead esta semana: <span class="b" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</span> · meta abaixo de 15 min</span></div><div class="track"><div class="fill"></div></div><div class="hint">Mediana das leads novas dos clientes. A barra enche quando está dentro da meta.</div></div>
-        <div class="op-bar" id="bar-renov"><div class="row"><span>Taxa de renovação: ${t("resumo", "taxa_renovacao", "pct", ' data-min="0.8"')} · meta 80%</span></div><div class="track"><div class="fill"></div></div><div class="hint">Sobre ${t("resumo", "contratos_terminados", "int")} packs já terminados ou decididos.</div></div>
+        <h2>Metas 2027</h2>
+        <p class="note">Por ordem de prioridade: caixa, dinheiro libertado, faturação. Depois os motores que lá levam.</p>
+        <div class="mts">
+          <div class="mt"><div class="lbl">Caixa</div><div class="val">${t("metas", "meses_caixa", "dec", ' data-min="6"')} meses</div><div class="sub">meta 6 meses de custos fixos</div></div>
+          <div class="mt" id="mt-libertado"><div class="lbl">Dinheiro libertado</div><div class="val">${t("metas", "libertado", "eur")}</div><div class="sub">meta 100.000 € · hoje <span id="meta-libertado">—</span></div></div>
+          <div class="mt" id="mt-faturacao"><div class="lbl">Faturação 2027</div><div class="val">${t("metas", "faturacao", "eur")}</div><div class="sub">meta 500.000 € · hoje <span id="meta-faturacao">—</span></div></div>
+          <div class="mt"><div class="lbl">Ticket médio</div><div class="val">${t("metas", "ticket_medio", "eur", ' data-min="1000"')}</div><div class="sub">meta 1.000 € no mínimo</div></div>
+          <div class="mt" id="mt-reunioes"><div class="lbl">Reuniões · semana passada</div><div class="val"><span id="m-reunioes">—</span></div><div class="sub">meta <span id="meta-reunioes">—</span> por semana</div></div>
+          <div class="mt"><div class="lbl">Conversão reunião → fecho</div><div class="val">${t("periodo", "conv_r1_fecho", "pct", ` data-min="${META_CONV}"`)}</div><div class="sub">meta ${META_CONV_TXT}</div></div>
+          <div class="mt"><div class="lbl">Clientes por GL</div><div class="val"><span id="m-gl">—</span></div><div class="sub">meta 6 a 8 · ${t("metas", "gls", "int")} GL</div></div>
+          <div class="mt"><div class="lbl">Time to Lead</div><div class="val"><span data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</span></div><div class="sub">meta abaixo de 15 min</div></div>
+          <div class="mt"><div class="lbl">Renovação</div><div class="val">${t("resumo", "taxa_renovacao", "pct", ' data-min="0.8"')}</div><div class="sub">meta 80%</div></div>
+        </div>
       </div>
+    </div>
+    <div class="op-card">
+      <h2>Roadmap 2027 · o caminho até aos 500 mil €</h2>
+      <p class="note">MRR no fim de cada mês: barra clara é a meta, barra escura é o real (vermelha quando fica abaixo). Só SA e setting, sem Growth.</p>
+      <div class="op-table-wrap"><div class="rm" id="roadmap"></div></div>
+      <div class="rm-legend"><span><i style="background:#C9D8FF"></i>Meta de MRR</span><span><i style="background:#3B82FF"></i>MRR real</span><span><i style="background:#E0384B"></i>Abaixo da meta</span><span><i style="background:#E6F7F0"></i>Comercial</span><span><i style="background:#EEEBFF"></i>Equipa</span><span><i style="background:#FFF3DC"></i>Dinheiro</span></div>
     </div>
   </section>
 
