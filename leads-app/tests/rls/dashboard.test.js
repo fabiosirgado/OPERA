@@ -5,7 +5,7 @@ import { loadEnv, USERS, anonClient, signIn, signInWithMfa } from "./helpers.js"
 const env = loadEnv();
 const suite = env ? describe : describe.skip;
 const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
-// O Time to Lead conta só o horário de trabalho (segunda a sexta, 9:30 às 19:00): as leads com chamada ficam num dia
+// O Time to Lead conta só o horário de trabalho (segunda a sexta, 9:30 às 18:30): as leads com chamada ficam num dia
 // útil recente às 11:00 UTC (11:00 ou 12:00 em Lisboa), para o resultado não depender da hora a que o teste corre.
 const FIXED_HOLIDAYS = ["01-01", "04-25", "05-01", "06-10", "08-15", "10-05", "11-01", "12-01", "12-08", "12-25"];
 const workday = (() => {
@@ -92,9 +92,9 @@ suite("Dashboard", () => {
       ["2026-10-26T10:00:00+00:00", "2026-10-26T10:12:00+00:00", 12], // segunda, dentro do horário
       ["2026-10-24T15:00:00+01:00", "2026-10-26T09:40:00+00:00", 10], // sábado, ligada segunda às 9:40
       ["2026-10-24T15:00:00+01:00", "2026-10-26T09:15:00+00:00", 0],  // ligada antes de abrir
-      ["2026-10-23T18:50:00+01:00", "2026-10-26T09:40:00+00:00", 20], // sexta 18:50, segunda 9:40
-      ["2026-10-27T20:30:00+00:00", "2026-10-28T09:45:00+00:00", 15], // depois das 19:00
-      ["2026-12-31T18:00:00+00:00", "2027-01-04T09:40:00+00:00", 70], // 1 de janeiro é feriado
+      ["2026-10-23T18:20:00+01:00", "2026-10-26T09:40:00+00:00", 20], // sexta 18:20, segunda 9:40
+      ["2026-10-27T20:30:00+00:00", "2026-10-28T09:45:00+00:00", 15], // depois das 18:30
+      ["2026-12-31T18:00:00+00:00", "2027-01-04T09:40:00+00:00", 40], // 1 de janeiro é feriado
       ["2027-03-26T10:00:00+00:00", "2027-03-29T09:40:01+01:00", 10], // Sexta Feira Santa
     ];
     for (const [from, to, minutes] of cases) {
