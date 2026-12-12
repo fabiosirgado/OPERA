@@ -72,11 +72,13 @@ export const TEMPLATE = `
         </ul>
       </div>
       <div class="op-card">
-        <h2>Metas</h2>
-        <p class="note">Clientes ativos até ao fim de 2026 e faturação de 2027.</p>
-        <div class="op-bar" id="bar-clientes"><div class="row"><span>Clientes ativos: ${t("resumo", "clientes_ativos", "int")} de 15</span></div><div class="track"><div class="fill"></div></div></div>
-        <div class="op-bar" id="bar-2027"><div class="row"><span>2027 já contratado: ${t("resumo", "receita_2027_contratada", "eur")} de 500.000 €</span></div><div class="track"><div class="fill"></div></div><div class="hint">Faturação com data em 2027 de contratos já fechados.</div></div>
-        <div class="op-bar" id="bar-ritmo"><div class="row"><span>Ritmo anual de hoje: ${t("resumo", "receita_anual_ritmo", "eur")} de 500.000 €</span></div><div class="track"><div class="fill"></div></div><div class="hint">MRR × 12, se tudo renovar.</div></div>
+        <h2>Metas 2027 · o norte da OPERA</h2>
+        <p class="note">Por ordem de prioridade: caixa, dinheiro libertado, faturação. O traço na barra marca onde devias estar hoje na curva dos 500 mil €.</p>
+        <div class="op-bar" id="bar-caixa"><div class="row"><span>Caixa: ${t("metas", "meses_caixa", "dec")} meses de custos fixos · meta 6</span></div><div class="track"><div class="fill"></div></div><div class="hint">Saldo de ${t("metas", "saldo", "eur")} sobre ${t("metas", "custos_fixos", "eur")}/mês de custos fixos de hoje.</div></div>
+        <div class="op-bar" id="bar-libertado"><div class="row"><span>Dinheiro libertado: ${t("metas", "libertado", "eur")} de 100.000 €</span></div><div class="track"><div class="fill"></div><div class="mark"></div></div><div class="hint">Resultado de 2027 antes de impostos. Custos marcados como "pago com dinheiro libertado" (a fatura de 65.000 € em julho) não o baixam: já pagos assim ${t("metas", "pago_com_libertado", "eur")}. Meta até hoje: <span class="b" id="meta-libertado">—</span>.</div></div>
+        <div class="op-bar" id="bar-faturacao"><div class="row"><span>Faturação 2027: ${t("metas", "faturacao", "eur")} de 500.000 €</span></div><div class="track"><div class="fill"></div><div class="mark"></div></div><div class="hint">Meta até hoje: <span class="b" id="meta-faturacao">—</span>. Já contratado para 2027: ${t("metas", "faturacao_contratada", "eur")}.</div></div>
+        <div class="op-bar" id="bar-mrr"><div class="row"><span>MRR: ${t("metas", "mrr", "eur")} · meta do mês <span class="b" id="meta-mrr">—</span></span></div><div class="track"><div class="fill"></div></div><div class="hint">Curva sem Growth: <span id="meta-mrr-mes">—</span>. Chega a 65.400 € em dezembro.</div></div>
+        <div class="op-bar" id="bar-ticket"><div class="row"><span>Ticket médio: ${t("metas", "ticket_medio", "eur", ' data-min="1000"')} · meta 1.000 € no mínimo</span></div><div class="track"><div class="fill"></div></div><div class="hint">MRR a dividir por ${t("metas", "clientes", "int")} clientes. A curva conta com 1.250 € nos clientes novos.</div></div>
         <div class="op-bar" id="bar-renov"><div class="row"><span>Taxa de renovação: ${t("resumo", "taxa_renovacao", "pct", ' data-min="0.8"')} · meta 80%</span></div><div class="track"><div class="fill"></div></div><div class="hint">Sobre ${t("resumo", "contratos_terminados", "int")} packs já terminados ou decididos.</div></div>
       </div>
     </div>

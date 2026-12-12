@@ -8,6 +8,27 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const MESES_L = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const TAB_KEY = "opera-admin-separador";
 
+// Metas de 2027 (o norte da OPERA) e a curva mês a mês para chegar aos 500 mil € só com SA e setting.
+// MRR no fim de cada mês, faturação acumulada e dinheiro libertado acumulado (resultado antes de impostos).
+export const META_2027 = { faturacao: 500000, libertado: 100000, meses_caixa: 6, ticket: 1000 };
+const CURVA_MRR = [17400, 22000, 26600, 31100, 35300, 39800, 44000, 48500, 52700, 57300, 61500, 65400];
+const CURVA_LIBERTADO = [7600, 15500, 27700, 42400, 58200, 78100, 100000, 100000, 100000, 100000, 100000, 100000];
+// Onde devias estar hoje: acumulado até ao mês anterior mais a parte já passada do mês atual.
+export function curva2027(hoje = new Date()) {
+  if (hoje.getFullYear() < 2027) return { antes: true, mes: 0, mrr: CURVA_MRR[0], faturacao: 0, libertado: 0 };
+  const depois = hoje.getFullYear() > 2027;
+  const mes = depois ? 11 : hoje.getMonth();
+  const dias = new Date(2027, mes + 1, 0).getDate();
+  const frac = depois ? 1 : hoje.getDate() / dias;
+  const fatAte = CURVA_MRR.slice(0, mes).reduce((a, b) => a + b, 0);
+  const libAnt = mes ? CURVA_LIBERTADO[mes - 1] : 0;
+  return {
+    antes: false, mes, mrr: CURVA_MRR[mes],
+    faturacao: Math.round(fatAte + CURVA_MRR[mes] * frac),
+    libertado: Math.round(libAnt + (CURVA_LIBERTADO[mes] - libAnt) * frac),
+  };
+}
+
 const eur = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const eurK = (v) => (Math.abs(v) >= 1000 ? (v / 1000).toLocaleString("pt-PT", { maximumFractionDigits: 1 }) + " mil €" : eur.format(v));
 const pctF = new Intl.NumberFormat("pt-PT", { style: "percent", maximumFractionDigits: 0 });
@@ -192,11 +213,24 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
   }
   function metas() {
     const r = one("resumo");
-    if (!r) return;
-    progress("bar-clientes", r.clientes_ativos / 15, PAL[0]);
-    progress("bar-2027", r.receita_2027_contratada / 500000, PAL[1]);
-    progress("bar-ritmo", r.receita_anual_ritmo / 500000, PAL[2]);
-    progress("bar-renov", r.taxa_renovacao, r.taxa_renovacao != null && r.taxa_renovacao < 0.8 ? "var(--color-bad)" : PAL[0]);
+    if (r) progress("bar-renov", r.taxa_renovacao, r.taxa_renovacao != null && r.taxa_renovacao < 0.8 ? "var(--color-bad)" : PAL[0]);
+    const m = one("metas");
+    const c = curva2027();
+    const set = (id, txt) => { const n = root.querySelector("#" + id); if (n) n.textContent = txt; };
+    const mark = (id, v) => { const n = root.querySelector(`#${id} .mark`); if (n) n.style.left = `calc(${Math.max(0, Math.min(100, v * 100))}% - 1px)`; };
+    set("meta-faturacao", eur.format(c.faturacao));
+    set("meta-libertado", eur.format(c.libertado));
+    set("meta-mrr", eur.format(c.mrr));
+    set("meta-mrr-mes", c.antes ? "meta de janeiro de 2027" : "meta de " + MESES_L[c.mes] + " de 2027");
+    mark("bar-faturacao", c.faturacao / META_2027.faturacao);
+    mark("bar-libertado", c.libertado / META_2027.libertado);
+    if (!m) return;
+    const cor = (ok) => (ok ? PAL[0] : "var(--color-bad)");
+    progress("bar-caixa", (m.meses_caixa || 0) / META_2027.meses_caixa, cor(m.meses_caixa != null && m.meses_caixa >= META_2027.meses_caixa));
+    progress("bar-libertado", m.libertado / META_2027.libertado, cor(c.antes || m.libertado >= c.libertado));
+    progress("bar-faturacao", m.faturacao / META_2027.faturacao, cor(c.antes || m.faturacao >= c.faturacao));
+    progress("bar-mrr", m.mrr / c.mrr, cor(m.mrr >= c.mrr));
+    progress("bar-ticket", (m.ticket_medio || 0) / META_2027.ticket, cor(m.ticket_medio >= META_2027.ticket));
   }
 
   function failed(box, d) {

@@ -15,9 +15,13 @@ export default function AdminDashboard({ nivel, onOpenLead }) {
 
   useEffect(() => {
     const load = async (inicio, fim) => {
-      const { data, error } = await sb.rpc("opera_admin_dados", { p_inicio: inicio, p_fim: fim });
-      if (error) throw error;
-      return data || {};
+      const [dados, metas] = await Promise.all([
+        sb.rpc("opera_admin_dados", { p_inicio: inicio, p_fim: fim }),
+        nivel === "total" ? sb.rpc("opera_admin_metas", { p_ano: 2027 }) : Promise.resolve({ data: null }),
+      ]);
+      if (dados.error) throw dados.error;
+      // As metas não bloqueiam o resto do painel: se falharem, o bloco fica com "—".
+      return { ...(dados.data || {}), ...(metas.error ? {} : metas.data || {}) };
     };
     const pages = nivel === "total" ? { gestao: mountGestao, documentos: mountDocumentos, banco: mountBanco, acessos: mountAcessos } : {};
     const dash = mountDashboard(box.current, { load, nivel, pages, onOpenLead: (id) => openRef.current?.(id) });

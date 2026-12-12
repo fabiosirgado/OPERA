@@ -140,3 +140,5 @@
 
 @media (max-width: 640px) { .rg-row { grid-template-columns: 1fr; gap: 6px; } .rg-val { text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .op-tile, .op-card, .op-tab { transition: none; } .op-tile:hover, .op-card:hover { transform: none; } }
+.op-bar .track { position: relative; }
+.op-bar .mark { position: absolute; top: 0; bottom: 0; width: 2px; background: #0B1A44; opacity: .55; }

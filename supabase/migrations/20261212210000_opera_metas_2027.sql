@@ -1,0 +1,76 @@
+-- Metas de 2027 do Dashboard Admin (o norte da OPERA): faturação, dinheiro libertado, meses de custos em caixa,
+-- MRR e ticket médio. Só o nível 'total' vê.
+-- O dinheiro libertado é o resultado do ano antes de impostos, sem descontar os custos pontuais marcados com
+-- meta_libertar (ex.: a fatura de 65.000€ paga com dinheiro libertado pela OPERA).
+
+alter table public.opera_custos add column if not exists meta_libertar boolean not null default false;
+comment on column public.opera_custos.meta_libertar is
+  'Custo pago com dinheiro libertado pela OPERA (ex.: fatura de 65.000€ em 2027). Não baixa o dinheiro libertado nas metas nem conta nos custos fixos.';
+
+create or replace function public.opera_admin_metas(p_ano int default 2027) returns jsonb
+language plpgsql stable security definer set search_path = public as $fn$
+declare
+  v_ini date := make_date(p_ano, 1, 1);
+  v_ate date := least(current_date, make_date(p_ano, 12, 31));
+  x record;
+  v_fat numeric := 0;
+  v_rec numeric := 0;
+  v_res numeric := 0;
+  v_lib numeric := 0;
+  v_contratada numeric;
+  v_saldo numeric;
+  v_saldo_data date;
+  v_fixos numeric;
+  v_mrr numeric;
+  v_clientes int;
+  v_clientes_rec int;
+begin
+  if private.opera_nivel() is distinct from 'total' then raise exception 'Sem acesso às metas.'; end if;
+
+  if v_ate >= v_ini then
+    select * into x from opera_pnl(v_ini, v_ate);
+    v_fat := coalesce(x.faturacao, 0);
+    v_rec := coalesce(x.receita, 0);
+    v_res := v_rec - coalesce(x.custos_entrega, 0) - coalesce(x.custos_aquisicao, 0) - coalesce(x.custos_outros, 0);
+    select coalesce(sum(valor_mensal), 0) into v_lib
+      from opera_custos where meta_libertar and tipo = 'pontual' and inicio between v_ini and v_ate;
+  end if;
+
+  select coalesce(sum(p.valor), 0) into v_contratada
+    from opera_pagamentos p join opera_contratos c on c.id = p.contrato_id
+   where p.estado <> 'cancelado' and c.estado <> 'cancelado' and extract(year from p.data_prevista) = p_ano;
+
+  select valor, data into v_saldo, v_saldo_data from opera_saldo order by data desc, created_at desc limit 1;
+
+  select coalesce(sum(valor_mensal), 0) into v_fixos
+    from opera_custos where tipo = 'mensal' and not meta_libertar
+     and inicio <= current_date and (fim is null or fim >= current_date);
+
+  select coalesce(sum(valor_total / duracao_meses) filter (where not servico_unico), 0),
+         count(distinct lower(cliente)),
+         count(distinct lower(cliente)) filter (where not servico_unico)
+    into v_mrr, v_clientes, v_clientes_rec
+    from opera_contratos_metricas
+   where estado = 'ativo' and current_date between data_inicio and fim_previsto;
+
+  return jsonb_build_object('metas', jsonb_build_array(jsonb_build_object(
+    'ano', p_ano,
+    'ate', v_ate,
+    'faturacao', v_fat::float8,
+    'faturacao_contratada', v_contratada::float8,
+    'receita', v_rec::float8,
+    'resultado', v_res::float8,
+    'pago_com_libertado', v_lib::float8,
+    'libertado', (v_res + v_lib)::float8,
+    'saldo', v_saldo::float8,
+    'saldo_data', v_saldo_data,
+    'custos_fixos', v_fixos::float8,
+    'meses_caixa', case when v_fixos > 0 and v_saldo is not null then (v_saldo / v_fixos)::float8 end,
+    'mrr', v_mrr::float8,
+    'clientes', v_clientes,
+    'ticket_medio', case when v_clientes_rec > 0 then (v_mrr / v_clientes_rec)::float8 end
+  )));
+end $fn$;
+
+revoke all on function public.opera_admin_metas(int) from public, anon;
+grant execute on function public.opera_admin_metas(int) to authenticated;

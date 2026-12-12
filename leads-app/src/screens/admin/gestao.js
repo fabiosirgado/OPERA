@@ -301,24 +301,28 @@ export function mountGestao(box, refreshDashboard) {
     const val = el("input", { type: "number", step: "0.01", value: r.valor_mensal != null ? r.valor_mensal : "" });
     const ini = el("input", { type: "date", value: r.inicio || hoje() });
     const fim = el("input", { type: "date", value: r.fim || "" });
+    const lib = el("input", { type: "checkbox", checked: !!r.meta_libertar });
     const lab = (t, c) => el("label", {}, t, c);
     const lVal = lab("Valor por mês €", val), lIni = lab("Desde", ini), lFim = lab("Até (opcional)", fim);
+    const lLib = el("label", { title: "Para pagamentos feitos com o dinheiro que a OPERA liberta (ex.: a fatura de 65.000 €). Não baixa o dinheiro libertado nas Metas 2027 nem conta nos custos fixos." }, lib, " Pago com dinheiro libertado (meta 2027)");
     const ajusta = () => {
       const p = tipo.value === "pontual";
       lVal.firstChild.textContent = p ? "Valor €" : "Valor por mês €";
       lIni.firstChild.textContent = p ? "Data" : "Desde";
       lFim.hidden = p;
+      lLib.hidden = !p;
+      if (!p) lib.checked = false;
     };
     tipo.addEventListener("change", ajusta); ajusta();
     return {
-      nodes: [lab("Descrição", desc), lab("Tipo", tipo), lab("Categoria", cat), lVal, lIni, lFim],
+      nodes: [lab("Descrição", desc), lab("Tipo", tipo), lab("Categoria", cat), lVal, lIni, lFim, lLib],
       valores() {
         if (!CATS[cat.value]) throw new Error("Categoria inválida");
         if (!["mensal", "pontual"].includes(tipo.value)) throw new Error("Tipo inválido");
         if (val.value === "") throw new Error("Falta o valor");
         const p = tipo.value === "pontual";
         if (!p && fim.value && fim.value < ini.value) throw new Error("A data de fim é anterior ao início");
-        return { descricao: txt(desc.value, "a descrição"), tipo: tipo.value, categoria: cat.value, valor_mensal: num(val.value), inicio: dat(ini.value), fim: p ? dat(ini.value) : (fim.value ? dat(fim.value) : null) };
+        return { descricao: txt(desc.value, "a descrição"), tipo: tipo.value, categoria: cat.value, valor_mensal: num(val.value), inicio: dat(ini.value), fim: p ? dat(ini.value) : (fim.value ? dat(fim.value) : null), meta_libertar: p && lib.checked };
       },
     };
   }
@@ -339,7 +343,7 @@ export function mountGestao(box, refreshDashboard) {
       confirmar2(apagar, "Apagar", () => acao(apagar, () => must(sb.from("opera_custos").delete().eq("id", r.id)), "Custo apagado."));
       painel.append(el("div", { className: "form" }, ...f.nodes, el("div", { className: "actions" }, guardar, apagar)));
       return el("div", { className: "item" },
-        el("div", { className: "grow" }, el("b", { textContent: r.descricao }), el("span", { className: "tag" + (ativo ? "" : " warn"), textContent: CATS[r.categoria] || r.categoria }), el("div", { className: "muted", textContent: estado })),
+        el("div", { className: "grow" }, el("b", { textContent: r.descricao }), el("span", { className: "tag" + (ativo ? "" : " warn"), textContent: CATS[r.categoria] || r.categoria }), r.meta_libertar ? el("span", { className: "tag", textContent: "Dinheiro libertado" }) : null, el("div", { className: "muted", textContent: estado })),
         el("b", { textContent: eur.format(r.valor_mensal) + (pontual ? "" : "/mês") }),
         el("div", { className: "actions" }, editar), painel);
     }));
