@@ -12,9 +12,9 @@ const TAB_KEY = "opera-admin-separador";
 // MRR no fim de cada mês, faturação acumulada e dinheiro libertado acumulado (resultado antes de impostos).
 export const META_2027 = { faturacao: 500000, libertado: 100000, meses_caixa: 6, ticket: 1000 };
 export const CURVA_MRR = [17400, 22000, 26600, 31100, 35300, 39800, 44000, 48500, 52700, 57300, 61500, 65400];
-// Reuniões por semana que a curva pede: clientes novos do mês a 20% de conversão, a dividir por 4,33 semanas.
-const CURVA_NOVOS = [4, 4, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7];
-export const reunioesSemana = (mes) => Math.ceil(CURVA_NOVOS[mes] / 0.2 / 4.33);
+// Reuniões comerciais por semana (R1 e R2): mínimo de 15, objetivo de 20. A curva só pede 5 a 9 a 20% de
+// conversão; a meta fica acima de propósito, para dar folga se a conversão cair ou o ticket ficar abaixo.
+export const META_REUNIOES = { minimo: 15, objetivo: 20 };
 const CURVA_LIBERTADO = [7600, 15500, 27700, 42400, 58200, 78100, 100000, 100000, 100000, 100000, 100000, 100000];
 // Onde devias estar hoje: acumulado até ao mês anterior mais a parte já passada do mês atual.
 export function curva2027(hoje = new Date()) {
@@ -225,8 +225,8 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
     set("meta-faturacao", eur.format(c.faturacao));
     set("meta-libertado", eur.format(c.libertado));
     // Motores
-    const metaReun = reunioesSemana(c.mes);
-    set("meta-reunioes", String(metaReun));
+    const metaReun = META_REUNIOES.minimo;
+    set("meta-reunioes", `${META_REUNIOES.minimo} a ${META_REUNIOES.objetivo}`);
     const fs = dataOf("funil_semanal");
     const sem = fs.status === "ok" && fs.data.length > 1 ? fs.data[fs.data.length - 2] : null;
     const reun = sem ? (Number(sem.r1) || 0) + (Number(sem.r2) || 0) : null;
@@ -289,7 +289,7 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
     });
     nodes.push(cell("rm-sep"));
     nodes.push(cell("rm-lb", "Comercial"));
-    [["4 a 5 fechos/mês · 5 a 6 reuniões/sem", "2/5"], ["5 a 6 fechos/mês · 6 a 7 reuniões/sem", "5/11"], ["7 fechos/mês · 9 reuniões/sem", "11/14"]]
+    [["4 a 5 fechos/mês · 15 a 20 reuniões/sem", "2/5"], ["5 a 6 fechos/mês · 15 a 20 reuniões/sem", "5/11"], ["7 fechos/mês · 15 a 20 reuniões/sem", "11/14"]]
       .forEach(([t, col]) => nodes.push(cell("rm-pill c", t, col, t)));
     nodes.push(cell("rm-lb", ""));
     [["Preços novos nas renovações", "2/4"], ["Tráfego pago a produzir", "4/8"], ["Dois closers: Ana 5, Fábio 2 por mês", "8/14"]]

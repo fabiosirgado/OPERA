@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curva2027, META_2027, reunioesSemana } from "./dashboard.js";
+import { curva2027, META_2027, META_REUNIOES } from "./dashboard.js";
 
 describe("curva2027", () => {
   it("antes de 2027 mostra a meta de janeiro e nada acumulado", () => {
@@ -19,9 +19,8 @@ describe("curva2027", () => {
   });
 });
 
-describe("reunioesSemana", () => {
-  it("pede 5 por semana em janeiro e 9 no fim do ano", () => {
-    expect(reunioesSemana(0)).toBe(5);
-    expect(reunioesSemana(11)).toBe(9);
+describe("META_REUNIOES", () => {
+  it("pede 15 a 20 reuniões por semana", () => {
+    expect(META_REUNIOES).toEqual({ minimo: 15, objetivo: 20 });
   });
 });
