@@ -292,8 +292,10 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
     [["4 a 5 fechos/mês · 15 a 20 reuniões/sem", "2/5"], ["5 a 6 fechos/mês · 15 a 20 reuniões/sem", "5/11"], ["7 fechos/mês · 15 a 20 reuniões/sem", "11/14"]]
       .forEach(([t, col]) => nodes.push(cell("rm-pill c", t, col, t)));
     nodes.push(cell("rm-lb", ""));
-    [["Preços novos nas renovações", "2/4"], ["Tráfego pago a produzir", "4/8"], ["Dois closers: Ana 5, Fábio 2 por mês", "8/14"]]
+    [["Tráfego pago: arranca em janeiro", "2/8"], ["Dois closers: Ana 5, Fábio 2 por mês", "8/14"]]
       .forEach(([t, col]) => nodes.push(cell("rm-pill c", t, col, t)));
+    nodes.push(cell("rm-lb", ""));
+    nodes.push(cell("rm-pill c", "Preços novos nas renovações", "2/4", "SA a 850 € passam a 1.000 €, founders do setting a 1.500 €"));
     nodes.push(cell("rm-sep"));
     nodes.push(cell("rm-lb", "Equipa (6 a 8 clientes por GL)"));
     [["+1 GL", "2/3"], ["+1 GL", "3/4"], ["Gestão de operações", "4/6"], ["+1 GL", "6/7"], ["+1 GL", "7/9"], ["+1 GL", "10/11"], ["+1 GL", "12/14"]]
