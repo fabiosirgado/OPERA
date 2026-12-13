@@ -42,9 +42,64 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const emailsIn = (v: unknown) => (str(Array.isArray(v) ? v.join(" ") : typeof v === "object" && v ? JSON.stringify(v) : v)
   .match(EMAIL_RE) ?? []).map((e) => e.toLowerCase());
 
+// ------------------------------------------------------------ GHL
+// Contacto completo do GoHighLevel, tal como o webhook do workflow o envia (o Make passa-o em ghl_json).
+// Os campos de base vêm em snake_case; os campos personalizados (as respostas do formulário do Meta)
+// vêm com o nome que o cliente lhes deu, e passam a ir para a nota "Respostas do formulário".
+const GHL_BASE = new Set([
+  "contact_id", "id", "first_name", "last_name", "full_name", "name", "email", "phone", "tags", "country",
+  "state", "city", "address1", "postal_code", "full_address", "timezone", "date_created", "date_of_birth",
+  "contact_source", "contact_type", "company_name", "website", "source", "location_id", "type",
+  "first_name_raw", "last_name_raw", "dnd", "assigned_to", "opportunity_name", "status", "lead_value",
+  "pipeline_id", "pipeline_name", "pipleline_stage", "pipeline_stage", "opportunity_source",
+]);
+function ghlObject(v: unknown): Record<string, unknown> | null {
+  let o = v;
+  if (typeof o === "string") {
+    const t = o.trim();
+    if (!t.startsWith("{")) return null;
+    try { o = JSON.parse(t); } catch { return null; }
+  }
+  return o && typeof o === "object" && !Array.isArray(o) ? o as Record<string, unknown> : null;
+}
+const scalarText = (v: unknown): string => {
+  if (Array.isArray(v)) return v.every((x) => x == null || typeof x !== "object") ? v.map(str).filter(Boolean).join(", ") : "";
+  return v != null && typeof v === "object" ? "" : str(v);
+};
+function ghlAnswers(g: Record<string, unknown>): { q: string; a: string }[] {
+  const out: { q: string; a: string }[] = [];
+  const add = (k: string, v: unknown) => {
+    const a = scalarText(v);
+    if (a && a.length <= 1000) out.push({ q: k.replace(/_/g, " ").trim(), a });
+  };
+  for (const [k, v] of Object.entries(g)) if (!GHL_BASE.has(k.toLowerCase())) add(k, v);
+  const extra = ghlObject(g.customData);
+  if (extra) for (const [k, v] of Object.entries(extra)) add(k, v);
+  return out;
+}
+// Completa o pedido com o que vem no contacto do GHL, sem apagar o que o Make já mapeou.
+function withGhl(b: Body): Body {
+  const g = ghlObject(b.ghl_json);
+  if (!g) return b;
+  const tags = scalarText(g.tags);
+  const name = str(g.full_name) || [str(g.first_name), str(g.last_name)].filter(Boolean).join(" ");
+  const answers = [...(Array.isArray(b.answers) ? b.answers : []), ...ghlAnswers(g)];
+  return {
+    ...b,
+    name: str(b.name) && str(b.name) !== "Lead GHL" ? b.name : name || str(b.name) || "Lead GHL",
+    phone: str(b.phone) || str(g.phone),
+    email: str(b.email) || str(g.email),
+    lead_id: str(b.lead_id) || (str(g.contact_id) ? `ghl-${str(g.contact_id)}` : ""),
+    message: str(b.message) || ["Lead recebida via GHL", str(g.contact_source) && `Origem: ${str(g.contact_source)}`,
+      tags && `Tags: ${tags}`].filter(Boolean).join("\n"),
+    answers,
+  };
+}
+
 // ------------------------------------------------------------ META
 // Aceita o formato do módulo "Facebook Lead Ads" do Make (field_data) ou campos já mapeados.
-function parseMeta(b: Body): Parsed {
+function parseMeta(raw: Body): Parsed {
+  const b = withGhl(raw);
   const fields: Record<string, string> = {};
   const answers: { q: string; a: string }[] = [];
   if (Array.isArray(b.field_data)) {
