@@ -12,7 +12,7 @@ export const appUrl = () => `${window.location.origin}/leads/`;
 
 // ---------- Perfil e cliente de quem está na sessão
 export const getMyProfile = (userId) =>
-  must(sb.from("profiles").select("id,email,full_name,client_id,leads_role,leads_status").eq("id", userId).maybeSingle());
+  must(sb.from("profiles").select("id,email,full_name,client_id,leads_role,leads_status,leads_mfa_exempt").eq("id", userId).maybeSingle());
 
 export const getClient = (id) =>
   must(sb.from("clients").select("id,name,color,inbox_alias,leads_enabled,leads_status").eq("id", id).maybeSingle());
