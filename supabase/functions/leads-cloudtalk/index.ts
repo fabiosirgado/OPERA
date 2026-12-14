@@ -539,7 +539,8 @@ async function webhook(req: Request) {
 }
 
 // ------------------------------------------------------------ PEDIDOS DA APLICAÇÃO
-type Profile = { id: string; email: string | null; leads_role: string | null; leads_status: string; cloudtalk_agent_id: number | null };
+type Profile = { id: string; email: string | null; leads_role: string | null; leads_status: string; cloudtalk_agent_id: number | null;
+  leads_mfa_exempt?: boolean };
 
 async function agentFor(p: Profile) {
   if (p.cloudtalk_agent_id) return p.cloudtalk_agent_id;
@@ -570,8 +571,10 @@ async function app(req: Request) {
     catch { return "aal1"; }
   })();
   const { data: me } = await admin.from("profiles")
-    .select("id,email,leads_role,leads_status,cloudtalk_agent_id").eq("id", auth.user.id).single<Profile>();
-  if (!me || me.leads_status !== "ativo" || !["admin", "gestor"].includes(me.leads_role ?? "") || aal !== "aal2") {
+    .select("id,email,leads_role,leads_status,cloudtalk_agent_id,leads_mfa_exempt").eq("id", auth.user.id).single<Profile>();
+  if (!me || me.leads_status !== "ativo" || !["admin", "gestor"].includes(me.leads_role ?? "")
+      // Gestor dispensado pelo admin da verificação em dois passos (ex.: perdeu o telemóvel): igual a leads_is_opera().
+      || (aal !== "aal2" && !(me.leads_role === "gestor" && me.leads_mfa_exempt))) {
     return fail("Só a equipa OPERA, com verificação em dois passos, liga pela CloudTalk.", 403);
   }
   // Cliente com a sessão de quem chama: o RLS decide o que pode ver e fazer.
