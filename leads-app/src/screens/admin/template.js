@@ -27,7 +27,7 @@ export const TEMPLATE = `
 
   <div class="op-periodo" id="periodo-bar">
     <label>Período<select id="p-preset" aria-label="Período">
-      <option value="mes">Este mês (completo)</option><option value="mes_hoje">Este mês até hoje</option><option value="mes_ant">Mês passado</option><option value="d30">Últimos 30 dias</option><option value="d90">Últimos 90 dias</option><option value="tri">Este trimestre</option><option value="ano">Este ano</option><option value="custom">Personalizado</option>
+      <option value="mes">Este mês (completo)</option><option value="mes_hoje">Este mês até hoje</option><option value="mes_ant">Mês passado</option><option value="d30">Últimos 30 dias</option><option value="d90">Últimos 90 dias</option><option value="tri">Este trimestre (completo)</option><option value="ano">Este ano (completo)</option><option value="custom">Personalizado</option>
     </select></label>
     <label>De<input type="date" id="p-inicio" min="2020-01-01" max="2099-12-31" aria-label="Data de início"></label>
     <label>Até<input type="date" id="p-fim" min="2020-01-01" max="2099-12-31" aria-label="Data de fim"></label>

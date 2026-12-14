@@ -58,8 +58,9 @@ export function intervalo(k) {
     case "mes_ant": return [iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))];
     case "d30": return [atras(29), iso(t)];
     case "d90": return [atras(89), iso(t)];
-    case "tri": return [iso(new Date(y, m - (m % 3), 1)), iso(t)];
-    case "ano": return [iso(new Date(y, 0, 1)), iso(t)];
+    // Trimestre e ano: o período completo (até ao último dia), como "Este mês (completo)".
+    case "tri": return [iso(new Date(y, m - (m % 3), 1)), iso(new Date(y, m - (m % 3) + 3, 0))];
+    case "ano": return [iso(new Date(y, 0, 1)), iso(new Date(y, 11, 31))];
     default: return [iso(new Date(y, m, 1)), iso(new Date(y, m + 1, 0))];
   }
 }
