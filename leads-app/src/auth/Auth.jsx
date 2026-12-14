@@ -41,7 +41,8 @@ export function useAccess() {
 
     if (recovery || profile.leads_status === "convidado") return setState({ step: "setPassword", profile, invited: profile.leads_status === "convidado" });
 
-    if (opera) {
+    // Exceção dada por um admin (só a gestores, por exemplo quem perdeu o telemóvel): entra sem o código.
+    if (opera && !(profile.leads_role === "gestor" && profile.leads_mfa_exempt)) {
       // Sessão guardada que já não é válida (por exemplo, expirou noutro separador): volta ao login.
       const expired = async () => {
         await sb.auth.signOut().catch(() => {});
