@@ -165,7 +165,7 @@ export default function SettingDashboard({ ctx }) {
       ) : (<>
         <div className="op-sec">Indicadores</div>
         <div className="op-tiles">
-          <Tile lbl="Time to Lead" val={ttl} sub={`Objetivo ${d.ttl?.objetivo ?? "—"} min${d.ttl?.n ? ` · ${pct(n(d.ttl.no_objetivo), n(d.ttl.n))} dentro` : ""}`}
+          <Tile lbl="Time to Lead" val={ttl} sub={`Objetivo ${d.ttl?.objetivo ?? "—"} min${d.ttl?.n ? ` · ${pct(n(d.ttl.no_objetivo), n(d.ttl.n))} dentro` : ""}${n(d.ttl?.sem_contacto) ? ` · ${n(d.ttl.sem_contacto)} sem contacto` : ""}`}
             cls={d.ttl?.mediana != null && d.ttl?.objetivo != null ? (Number(d.ttl.mediana) <= d.ttl.objetivo ? "op-good" : "op-bad") : ""} />
           <Tile lbl="Reuniões agendadas" val={n(f.agendadas)} sub="No período" />
           {opera && <Tile lbl="Taxa de agendamento" val={t.agendamento} sub="Agendadas / atendidas" />}
