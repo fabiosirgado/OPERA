@@ -25,7 +25,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 type Payload = {
-  id: number; kind: "qualificada" | "nova_lead_do_cliente" | "reuniao" | "etapa" | "credito"; attempts: number; app_url: string | null; redirect_to: string | null;
+  id: number; kind: "qualificada" | "nova_lead_do_cliente" | "reuniao" | "etapa" | "credito" | "resposta_reuniao"; attempts: number; app_url: string | null; redirect_to: string | null;
   lead: { id: string; name: string; phone: string | null; email: string | null; source: string | null; interest: string | null;
           qualification: Record<string, string>; created_at: string; stage: string;
           meeting_at?: string | null; meeting_with?: string | null; meeting_link?: string | null; meeting_kind?: string | null; reschedules?: number };
@@ -36,6 +36,9 @@ type Payload = {
   stage_event?: { at: string; to: string | null; from: string | null; by: string | null } | null;
   // Aviso ao intermediário de crédito: resumo da última chamada com a lead.
   last_call?: { summary: string | null; at: string | null } | null;
+  // Setting: resposta da lead a um email da reunião (nota do histórico).
+  reply?: { at: string; title: string | null; body: string | null; intent: string | null; summary: string | null;
+            from: string | null; meeting_at: string | null } | null;
 };
 
 type MsgPayload = {
@@ -262,8 +265,41 @@ export function renderMessages(p: MsgPayload) {
   return { subject, html, text, link };
 }
 
+// Setting: a lead respondeu ao email da reunião (cancelar, remarcar ou outra pergunta). Vai para o Gestor de Leads.
+export function renderResposta(p: Payload) {
+  const l = p.lead, r = p.reply;
+  const link = p.app_url ? `${p.app_url}${p.app_url.includes("?") ? "&" : "?"}lead=${l.id}` : null;
+  const acao = r?.intent === "cancelar" ? "cancelar a reunião" : r?.intent === "remarcar" ? "remarcar a reunião" : null;
+  const subject = acao ? `${l.name} pediu para ${acao} · ${p.client}` : `${l.name} respondeu ao email da reunião · ${p.client}`;
+  const intro = acao
+    ? `${l.name} respondeu ao email da reunião a pedir para ${acao}. A lead passou para Reagendar, com uma tarefa para ligar já. O cliente também recebeu a resposta.`
+    : `${l.name} respondeu ao email da reunião. Ficou uma tarefa para responder. O cliente também recebeu a resposta.`;
+  const rows = ([
+    ["Pedido", r?.summary ?? ""], ["Reunião marcada", r?.meeting_at ? quandoLx(r.meeting_at) : ""],
+    ["Com", l.meeting_with ?? ""], ["Telefone", l.phone ?? ""], ["Email", l.email ?? ""], ["Etapa", l.stage],
+  ] as [string, string][]).filter(([, v]) => v);
+  const table = rows.map(([k, v]) =>
+    `<tr><td style="padding:6px 12px 6px 0;color:#64748b;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;color:#0f172a"><b>${esc(v)}</b></td></tr>`).join("");
+  const corpo = r?.body
+    ? `<h3 style="font-size:15px;margin:24px 0 8px">Resposta</h3><p style="margin:0 0 8px;padding:10px 12px;background:#f1f5f9;border-radius:8px;white-space:pre-line;color:#0f172a">${esc(r.body)}</p>`
+    : "";
+  const button = link
+    ? `<p style="margin:24px 0"><a href="${esc(link)}" style="background:#1d4ed8;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">Abrir a lead</a></p>`
+    : "";
+  const html = `<!doctype html><html lang="pt"><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif">
+<div style="max-width:560px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:12px;padding:28px">
+<p style="margin:0 0 4px;font-size:13px;color:#64748b"><b style="color:#0f172a">OPERA</b> Leads · ${esc(p.client)}</p>
+<h2 style="margin:0 0 12px;font-size:20px;color:#0f172a">${esc(subject)}</h2>
+<p style="margin:0 0 16px;color:#334155">${esc(intro)}</p>
+<table style="border-collapse:collapse;font-size:14px">${table}</table>${corpo}${button}
+</div><p style="font-size:12px;color:#94a3b8;text-align:center">Recebe este email porque é o Gestor de Leads de ${esc(p.client)} no OPERA Leads.</p></div></body></html>`;
+  const text = [subject, "", intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), ...(r?.body ? ["", "Resposta:", r.body] : []),
+    ...(link ? ["", `Abrir a lead: ${link}`] : [])].join("\n");
+  return { subject, html, text, link };
+}
+
 const renderLead = (p: Payload) =>
-  p.kind === "credito" ? renderCredito(p) : p.kind === "reuniao" || p.kind === "etapa" ? renderReuniao(p) : render(p);
+  p.kind === "resposta_reuniao" ? renderResposta(p) : p.kind === "credito" ? renderCredito(p) : p.kind === "reuniao" || p.kind === "etapa" ? renderReuniao(p) : render(p);
 
 const replyTo = (p: Payload | MsgPayload) =>
   (p.kind === "qualificada" || p.kind === "credito" || (p.kind === "mensagens" && p.side === "cliente")) && p.manager?.email ? p.manager.email : null;

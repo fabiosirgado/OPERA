@@ -6,6 +6,8 @@ import { QUAL_FIELDS } from "./format.js";
 
 export const OUTCOMES = [["compareceu", "Compareceu"], ["nao_compareceu", "Não compareceu"], ["fechado", "Fechado"], ["perdido", "Perdido"]];
 const HIDDEN_KEYS = new Set(["imoveis"]);
+// Etapas base só de setting: escondidas nos clientes de imobiliário (Reagendar: a lead pediu para cancelar ou remarcar).
+const SETTING_ONLY_KEYS = new Set(["reagendar"]);
 // Campos de imobiliário de sempre, no formato dos campos por cliente.
 const IMOB_FIELDS = QUAL_FIELDS.map((key) => ({ key, type: "texto" }));
 // Motivos de desqualificação dos clientes de imobiliário (SA) que não têm lista própria.
@@ -26,6 +28,7 @@ export function makeSetting(stages, cfg, clients = []) {
   const stagesFor = (cid) => stages
     .filter((s) => s.client_id === null || s.client_id === cid)
     .filter((s) => !(isSetting(cid) && HIDDEN_KEYS.has(s.key)))
+    .filter((s) => !(cid && !isSetting(cid) && SETTING_ONLY_KEYS.has(s.key)))
     .map((s) => (isSetting(cid) && s.name_setting ? { ...s, name: s.name_setting } : s));
   const qualFields = (cid) => {
     const c = byClient.get(cid);

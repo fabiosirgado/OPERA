@@ -1,5 +1,5 @@
 // OPERA Leads, Setting B2B: email de confirmação e lembretes da reunião à lead, em nome do cliente.
-// Migração 20261207180000_setting_lembretes_reuniao.sql (fila public.lead_meeting_reminders).
+// Migração 20261207172446_setting_lembretes_reuniao.sql (fila public.lead_meeting_reminders).
 //
 // Chamada pela própria base de dados (pg_net), com a chave das entradas automáticas no cabeçalho x-opera-secret:
 //   { action: "process" }        envia os lembretes vencidos (email pelo Resend, WhatsApp pela Meta)
@@ -9,6 +9,8 @@
 // O email sai de reunioes@opera-os.com (LEMBRETES_EMAIL_FROM_ADDRESS) com o nome de quem faz a reunião e do cliente,
 // e as respostas vão para o email do cliente. O WhatsApp sai do número da OPERA, com o texto em nome do cliente.
 // Segredos já existentes: RESEND_API_KEY e WHATSAPP_ACCESS_TOKEN.
+// LEMBRETES_REPLY_TO_OPERA (opcional, ex.: reunioes@opera-os.com): quando existe, as respostas vão também para a OPERA,
+// que as recebe pelo Make na função leads-respostas (alerta no OPERA Leads). Sem ele fica tudo como antes.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const SECRET_KEY = (() => {
@@ -19,6 +21,11 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, SECRET_KEY, { auth: { per
 const RESEND_KEY = Deno.env.get("RESEND_API_KEY");
 const WA_TOKEN = Deno.env.get("WHATSAPP_ACCESS_TOKEN") ?? "";
 const FROM_ADDRESS = Deno.env.get("LEMBRETES_EMAIL_FROM_ADDRESS") ?? "reunioes@opera-os.com";
+const REPLY_OPERA = (Deno.env.get("LEMBRETES_REPLY_TO_OPERA") ?? "").trim();
+
+// Responder para: a OPERA (se ligado) e o cliente. A resposta da lead chega aos dois.
+export const replyTo = (cliente: string | null) =>
+  [...new Set([REPLY_OPERA, (cliente ?? "").trim()].filter(Boolean).map((e) => e.toLowerCase()))];
 const GRAPH = "https://graph.facebook.com/v23.0";
 
 const json = (body: unknown, status = 200) =>
@@ -154,7 +161,7 @@ async function enviarEmail(l: Lembrete) {
     body: JSON.stringify({
       from: m.from, to: [to], subject: l.redirect_to ? `Teste para ${l.lead.email}: ${m.subject}` : m.subject,
       html: m.html, text: m.text,
-      ...(l.client.reply_to ? { reply_to: l.client.reply_to } : {}),
+      ...(replyTo(l.client.reply_to).length ? { reply_to: replyTo(l.client.reply_to) } : {}),
       ...(l.kind === "confirmacao" ? { attachments: [{ filename: "reuniao.ics", content: btoa(unescape(encodeURIComponent(ics(l)))), content_type: "text/calendar" }] } : {}),
     }),
   });
