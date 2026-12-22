@@ -144,6 +144,11 @@ export const ultimaChamada = (leadId) => must(sb.from("lead_events").select("id,
 // Pausas com motivo (modo Power): abrir regista o início; retomar regista o fim.
 export const pausaAbrir = (motivo) => must(sb.from("lead_pausas").insert({ motivo }).select("id").single()).then((r) => r.id);
 export const pausaFechar = (id) => must(sb.from("lead_pausas").update({ fim: new Date().toISOString() }).eq("id", id));
+// Utilização do Power: sessão (ligar, sinal de vida, desligar) e as chamadas que ele fez.
+export const powerAbrir = () => must(sb.rpc("leads_power_abrir"));
+export const powerSinal = (id, falha = false) => must(sb.rpc("leads_power_sinal", { p_id: id, p_falha: falha }));
+export const powerFechar = (id, motivo) => must(sb.rpc("leads_power_fechar", { p_id: id, p_motivo: motivo }));
+export const powerChamada = (id, leadId) => must(sb.rpc("leads_power_chamada", { p_id: id, p_lead_id: leadId }));
 export const callRecording = (callId) => cloudtalk({ action: "recording", call_id: callId }, true);
 export const callAnalysis = (callId) => cloudtalk({ action: "ci", call_id: callId });
 // Nota da chamada escrita pelo Claude a partir da transcrição (pede outra vez, mesmo que já exista).

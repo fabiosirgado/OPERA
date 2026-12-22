@@ -36,13 +36,14 @@ export default function Dashboard({ ctx, isAdmin, opera }) {
   const [managers, setManagers] = useState([]);
   const [rank, setRank] = useState(null);
   const [activity, setActivity] = useState(null);
+  const [power, setPower] = useState(null);
   const [run] = useAction();
 
   useEffect(() => {
     if (period === "custom" && !rangeOk) return;
     const custom = period === "custom" ? { p_from: range.from, p_to: range.to } : {};
     run(async () => {
-      const [dash, load, rk, act, wa, waR] = await Promise.all([
+      const [dash, load, rk, act, wa, waR, pw] = await Promise.all([
         sb.rpc("leads_dashboard", { p_client: client || null, p_period: period, ...custom }),
         isAdmin ? sb.rpc("leads_managers_load") : Promise.resolve({ data: [] }),
         opera ? sb.rpc("leads_qualified_ranking", { p_client: client || null, p_period: period, ...custom }) : Promise.resolve({ data: null }),
@@ -52,12 +53,14 @@ export default function Dashboard({ ctx, isAdmin, opera }) {
         sb.rpc("wa_contactos", { p_client: client || null, p_period: period, ...custom }),
         // Vista OPERA: o volume da reativação por WhatsApp.
         opera ? sb.rpc("wa_dashboard_resumo", { p_client: client || null, p_period: period, ...custom }) : Promise.resolve({ data: null }),
+        isAdmin ? sb.rpc("leads_power_resumo", { p_period: period, ...custom }) : Promise.resolve({ data: null }),
       ]);
       if (dash.error) throw dash.error;
       setD({ ...dash.data, wa_entregues: wa.error ? null : wa.data, wa_resumo: waR.error ? null : waR.data });
       setManagers(load.data || []);
       setRank(rk.data || null);
       setActivity(act.data || null);
+      setPower(pw.data || null);
     });
   }, [client, period, range.from, range.to, rangeOk, opera, isAdmin, ctx.version, run]);
 
@@ -202,7 +205,7 @@ export default function Dashboard({ ctx, isAdmin, opera }) {
             </div>
           )}
 
-          {isAdmin && activity && <ManagersActivity a={activity} />}
+          {isAdmin && activity && <ManagersActivity a={activity} power={power} />}
 
           {opera && rank && <QualifiedRanking rank={rank} byClient={!client} periodAll={period === "0"} onClient={setClient} />}
         </div>
@@ -230,9 +233,41 @@ function PauseBar({ x, max }) {
   );
 }
 
+// Utilização do Power da Fila: quem o ligou, quando, e o ritmo das chamadas com e sem ele (só o admin).
+const POWER_FIM = { desligou: "desligou", saiu_da_fila: "saiu da Fila", janela_fechada: "janela fechada", em_curso: "ligado agora" };
+function PowerUso({ p, who }) {
+  const users = p.per_user.filter((x) => !who || x.user_id === who);
+  const dias = p.days.filter((x) => !who || x.user_id === who);
+  const v = (n, u = "") => (n == null ? "—" : `${String(n).replace(".", ",")}${u}`);
+  return (
+    <>
+      <h3 style={{ margin: "16px 0 4px" }}>Power da Fila</h3>
+      <div className="sub" style={{ margin: "0 0 10px", fontSize: 13 }}>Chamadas por hora: o tempo de cada chamada mais o intervalo antes dela (sem os intervalos de mais de 10 min).
+        Entre chamadas: o valor do meio, em segundos. Com poucas chamadas ou clientes diferentes, a comparação ainda não diz muito. O registo só existe desde que esta função foi publicada: as chamadas anteriores contam como feitas à mão.</div>
+      {users.length === 0 ? <div className="empty">Sem chamadas no período.</div> : (
+        <div className="tbl"><table>
+          <thead><tr><th>Gestor</th><th className="n">Power ligado</th><th className="n">Em pausa</th><th className="n">Chamadas com Power</th><th className="n">Chamadas à mão</th>
+            <th className="n">Por hora com Power</th><th className="n">Por hora à mão</th><th className="n">Entre chamadas com Power</th><th className="n">Entre chamadas à mão</th><th className="n">Falhas</th></tr></thead>
+          <tbody>{users.map((x) => (
+            <tr key={x.user_id}><td>{x.name}</td><td className="n"><b>{x.ligado_s ? hm(x.ligado_s) : "—"}</b></td><td className="n">{x.pausa_s ? hm(x.pausa_s) : "—"}</td>
+              <td className="n">{x.power.n}</td><td className="n">{x.mao.n}</td><td className="n"><b>{v(x.power.hora)}</b></td><td className="n">{v(x.mao.hora)}</td>
+              <td className="n"><b>{v(x.power.gap_s, " s")}</b></td><td className="n">{v(x.mao.gap_s, " s")}</td><td className="n">{x.falhas}</td></tr>))}</tbody>
+        </table></div>)}
+      {dias.length === 0 ? <div className="empty">Ninguém ligou o Power no período.</div> : (
+        <div className="tbl" style={{ marginTop: 12 }}><table>
+          <thead><tr>{!who && <th>Gestor</th>}<th>Dia</th><th className="n">Power ligado</th><th className="n">Chamadas com Power</th><th>Ligou e desligou</th></tr></thead>
+          <tbody>{dias.map((x) => (
+            <tr key={`${x.user_id}-${x.dia}`}>{!who && <td>{x.name}</td>}<td style={{ whiteSpace: "nowrap" }}>{fmtDia(x.dia)}</td>
+              <td className="n"><b>{hm(x.ligado_s)}</b></td><td className="n">{x.power.n}</td>
+              <td>{x.sessoes.map((z, i) => <div key={i} style={{ whiteSpace: "nowrap" }}>{z.de} às {z.ate} <span className="sub" style={{ margin: 0, fontSize: 12 }}>({POWER_FIM[z.motivo] ?? z.motivo})</span></div>)}</td></tr>))}</tbody>
+        </table></div>)}
+    </>
+  );
+}
+
 // Ocupação dos gestores a partir das chamadas, dia a dia (só o admin): tempo ao telefone, tempo ativo e ocupação
 // sobre um dia de 8 horas. Os intervalos de mais de 10 minutos sem chamadas são pausas e não contam.
-function ManagersActivity({ a }) {
+function ManagersActivity({ a, power }) {
   const [who, setWho] = useState("");
   const days = a.days.filter((x) => !who || x.user_id === who);
   const pmax = Math.max(1, ...days.map((x) => x.pausas_s || 0));
@@ -284,6 +319,7 @@ function ManagersActivity({ a }) {
                   ? <span style={x.almoco_s > 3600 ? { color: "var(--redText)", fontWeight: 600 } : undefined}>{hm(x.almoco_s)}</span> : "—"}</td>
                 <td className="n"><b>{x.pausas}</b></td><td className="n" style={{ whiteSpace: "nowrap" }}>{x.pausas ? hm(x.pausas_s) : "—"}</td></tr>))}</tbody>
           </table></div>
+          {power && <PowerUso p={power} who={who} />}
           <h3 style={{ margin: "16px 0 4px" }}>Pausas com motivo{who ? ` · ${a.per_user.find((u) => u.user_id === who)?.name}` : ""}</h3>
           <div className="sub" style={{ margin: "0 0 10px", fontSize: 13 }}>As pausas que os gestores registam no Power da Fila, com o motivo escolhido. Uma pausa ainda aberta conta até agora.</div>
           {pausasMotivo.length === 0 ? <div className="empty">Sem pausas registadas no período.</div> : (
