@@ -1,8 +1,9 @@
 // Peças dos matches: cartão de cada lado, razões, formulário do imóvel ou da procura e janela do match.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EXTRAS, FORCA, MOTIVOS, TIPOS, euros, faltam, oQue, porCasa, precoTexto } from "../lib/matches.js";
+import { EXTRAS, FORCA, MOTIVOS, TIPOS, estadoMatch, euros, faltam, oQue, porCasa, precoFrase, precoTexto, primeiroNome, quando, tipoDeCasa, tituloDe } from "../lib/matches.js";
 import { matchEnviar, matchMarcar, matchMensagens, matchResponder, matchTelefone, matchVer } from "../lib/matchesApi.js";
-import { fmtWhen, waLink } from "../lib/format.js";
+import { fmtWhen, initials, waLink } from "../lib/format.js";
+import { Arte, Ic } from "./matchArt.jsx";
 import { Modal, useAction, useToast } from "./feedback.jsx";
 
 const Casa = () => (
@@ -43,6 +44,74 @@ export function Lado({ c, titulo, onOpenLead }) {
 export const Razoes = ({ m }) => (
   <ul className="mraz">{(m.razoes || []).map((r) => <li key={r.ponto} className={r.ok ? "ok" : ""}><i aria-hidden="true">{r.ok ? "✓" : "?"}</i>{r.texto}</li>)}</ul>
 );
+
+// Etiqueta "Forte" ou "Provável" das listas.
+export const Etiqueta = ({ m }) => <span className={`met ${m.forca === "forte" ? "ok" : m.forca === "provavel" ? "am" : "cinza"}`}>{m.forca === "forte" ? "Forte" : m.forca === "provavel" ? "Provável" : "A explorar"}</span>;
+export const Estado = ({ m }) => { const [t, c] = estadoMatch(m); return <span className={`met ${c}`}>{t}</span>; };
+
+// Porque encaixam: um certo por cada ponto que bate, um ponto de interrogação no que falta confirmar.
+export const Encaixa = ({ m, colunas }) => (
+  <ul className={`menc ${colunas ? "col" : ""}`}>{(m.razoes || []).map((r) => <li key={r.ponto} className={r.ok ? "ok" : ""}><i aria-hidden="true">{r.ok ? <Ic n="certo" s={15} w={2.6} /> : "?"}</i>{r.texto}</li>)}</ul>
+);
+
+// Quem tem a casa ou quem procura, com nome. Com ficha é um botão.
+export function Quem({ c, onOpenLead, titulo }) {
+  const oferta = c.lado === "oferta", abre = c.lead_id && onOpenLead;
+  const El = abre ? "button" : "div";
+  return (
+    <El {...(abre ? { type: "button", onClick: () => onOpenLead(c.lead_id) } : {})} className={`mquem ${c.lado}`}>
+      <span className="mqt"><span className="mqr"><Ic n={oferta ? "casa" : "pessoa"} s={20} />{oferta ? "Tem a casa" : "Procura"}</span>{abre && <span className="mqa">Abrir ficha</span>}</span>
+      <b>{c.nome || titulo || (oferta ? "Casa de outro consultor" : c.origem === "investidor" ? "Comprador direto" : "Comprador de outro consultor")}</b>
+      <span>{tipoDeCasa(c)}, {c.zona || "zona por confirmar"}</span>
+      <span>{precoFrase(c)}{c.extras?.length > 0 && ` · ${oferta ? "" : "obrigatório: "}${c.extras.join(", ")}`}</span>
+      {c.estrategia && <span>{c.estrategia}</span>}
+    </El>
+  );
+}
+
+// O cartão da rede, com ilustração.
+export function CartaoRede({ m, children }) {
+  const c = m.meu_lado === "oferta" ? m.procura : m.oferta;
+  return (
+    <>
+      <div className="mart"><Arte c={c} />{children}</div>
+      <div className="mcorpo">
+        <small>{c.lado === "oferta" ? "Casa fora do mercado" : c.origem === "investidor" ? "Comprador direto, sem outro consultor" : "Comprador da rede"}</small>
+        <h2>{tituloDe(c)}</h2>
+        <strong>{precoFrase(c)}</strong>
+        {c.extras?.length > 0 && <span>{c.lado === "oferta" ? "Tem " : "Precisa de "}{c.extras.join(", ")}.</span>}
+        {c.estrategia && <span>{c.estrategia}</span>}
+      </div>
+    </>
+  );
+}
+export const MinhaLead = ({ m }) => {
+  const c = m.meu_lado === "oferta" ? m.oferta : m.procura;
+  return <div className={`mminhac ${c.lado}`}><b>{c.lado === "oferta" ? "A tua casa" : c.origem === "investidor" ? "O teu critério" : "O teu comprador"}{c.nome ? `: ${c.nome}` : ""}</b><span>{tituloDe(c)}, {precoFrase(c).toLowerCase()}</span></div>;
+};
+
+// O momento do match: os dois cartões e o contacto do outro lado.
+export function EMatch({ m, onFalar, onContinuar }) {
+  const t = m.consultor, eu = m.meu_lado === "oferta" ? m.oferta : m.procura, outro = m.meu_lado === "oferta" ? m.procura : m.oferta;
+  const nome = primeiroNome(t?.nome);
+  useEffect(() => { const k = (e) => e.key === "Escape" && onContinuar(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onContinuar]);
+  const cartao = (c, l) => <div className={`mfoto ${c.lado}`}><div><Arte c={c} /></div><small>{l}</small><b>{tituloDe(c)}</b><span>{precoFrase(c)}</span></div>;
+  return (
+    <div className="ematch" role="dialog" aria-modal="true" aria-label="É match"><div>
+      <div><h2>É match!</h2><p>Tu e {nome} disseram os dois que sim.</p></div>
+      <div className="mfotos">{cartao(outro, outro.lado === "oferta" ? `Casa de ${nome}` : `Comprador de ${nome}`)}{cartao(eu, eu.lado === "oferta" ? "A tua casa" : "O teu comprador")}</div>
+      <div className="mcont"><span className="mini">{initials(t?.nome)}</span><span><b>{t?.nome}</b><span>{t?.telefone || t?.email}</span></span>
+        {t?.telefone && <a href={`tel:${t.telefone}`} aria-label={`Ligar a ${nome}`} onClick={() => matchMarcar(m.id, "contacto").catch(() => {})}><Ic n="telefone" /></a>}</div>
+      <div className="mfim"><button type="button" className="mb branco" onClick={onFalar}>Falar com {nome}</button><button type="button" className="mb nada" onClick={onContinuar}>Continuar a ver cartões</button></div>
+    </div></div>
+  );
+}
+
+// Match, verificar, visita e negócio.
+export const Fases = ({ m }) => {
+  const f = [["Match", true], ["Verificar", Boolean(m.contacto_em)], ["Visita", Boolean(m.visita || m.negocio)], ["Negócio", Boolean(m.negocio)]];
+  return <ol className="mfases" aria-label="Fase do negócio">{f.map(([l, on]) => <li key={l} className={on ? "on" : ""}>{l}</li>)}</ol>;
+};
 
 // Cartão compacto das listas.
 export function MatchCard({ m, onOpen, children }) {
@@ -91,7 +160,7 @@ export function PorCasa({ list, children }) {
 
 export function MotivoModal({ onEscolher, onClose }) {
   return (
-    <Modal title="Porque não?" onClose={onClose}>
+    <Modal title="Porque não encaixa?" onClose={onClose}>
       <span className="sub" style={{ margin: 0 }}>Um toque chega. Ajuda a mostrar matches melhores.</span>
       <div className="mmot">{MOTIVOS.map((x) => <button key={x} type="button" className="btn" onClick={() => onEscolher(x)}>{x}</button>)}</div>
     </Modal>
@@ -117,7 +186,7 @@ export function useResponder(onFeito) {
     <>
       {passar && <MotivoModal onClose={() => setPassar(null)} onEscolher={(x) => { const m = passar; setPassar(null); responder(m, false, x); }} />}
       {tel && (
-        <Modal title="O vosso telemóvel" onClose={() => setTel(null)}>
+        <Modal title="O teu telemóvel" onClose={() => setTel(null)}>
           <span className="sub" style={{ margin: 0 }}>É o número que o outro lado vê, só depois de os dois dizerem que sim. Fica guardado para os próximos matches.</span>
           <form style={{ display: "flex", flexDirection: "column", gap: 14 }} onSubmit={(e) => {
             e.preventDefault();
@@ -133,8 +202,8 @@ export function useResponder(onFeito) {
   return { responder, passar: setPassar, busy, extra };
 }
 
-// Conversa entre os dois consultores.
-function ConversaMatch({ m, clientId, opera, onChanged }) {
+// Conversa entre os dois consultores. sugestao: outro match para a mesma lead.
+export function ConversaMatch({ m, clientId, opera, onChanged, sugestao, onSugestao, onOpenLead, inteira }) {
   const [msgs, setMsgs] = useState(null);
   const [texto, setTexto] = useState("");
   const [run, busy] = useAction();
@@ -145,25 +214,28 @@ function ConversaMatch({ m, clientId, opera, onChanged }) {
     const t = setInterval(() => document.visibilityState === "visible" && load().catch(() => {}), 15000);
     return () => clearInterval(t);
   }, [load, run]);
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs]);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs, sugestao]);
   const enviar = (e) => {
     e.preventDefault();
     if (!texto.trim()) return;
     run(async () => { await matchEnviar(m.id, texto.trim()); setTexto(""); await load(); onChanged?.(); });
   };
+  const eu = m.meu_lado === "oferta" ? m.oferta : m.procura, nome = primeiroNome(m.consultor?.nome);
   return (
-    <div className="panel mchat">
-      <h3>Conversa</h3>
+    <div className={`mconv ${inteira ? "" : "panel"}`}>
+      {!inteira && <h3>Conversa</h3>}
       <div className="mmsgs" ref={box} role="log">
+        {inteira && <button type="button" className="mctx" disabled={!eu.lead_id} onClick={() => onOpenLead(eu.lead_id)}>
+          <small>Match aceite {quando(m.aceite_em)}{eu.lead_id ? ". Abrir a tua lead" : ""}</small><b>{eu.lado === "oferta" ? tituloDe(eu) : `${eu.nome} ${tituloDe(eu).replace("Procura", "procura")}`}</b><span>{precoFrase(eu)}. {eu.lado === "oferta" ? `O comprador é de ${nome}.` : `A casa é de ${nome}.`}</span></button>}
         {msgs && !msgs.length && <span className="sub">{opera ? "Ainda não escreveram aqui." : "Ainda sem mensagens. Um olá chega para começar."}</span>}
-        {(msgs || []).map((x) => (
-          <div key={x.id} className={`mmsg ${x.minha ? "minha" : ""}`}><small>{x.autor} · {fmtWhen(x.criado_em)}</small>{x.texto}</div>
-        ))}
+        {(msgs || []).map((x) => <div key={x.id} className={`mmsg ${x.minha ? "minha" : ""}`}><small><b>{primeiroNome(x.autor)}</b> {fmtWhen(x.criado_em)}</small>{x.texto}</div>)}
+        {sugestao && <button type="button" className="mmaisum" onClick={() => onSugestao(sugestao.id)}><span className="mma"><Arte c={sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta} /></span>
+          <span><b>A rede encontrou mais um</b><span>{tituloDe(sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta)}. Encaixa com {eu.nome}.</span><span className="mver2">Ver cartão <Ic n="seta" s={18} /></span></span></button>}
       </div>
       {!opera && (
         <form onSubmit={enviar}>
-          <input aria-label="Mensagem" value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)} placeholder="Escrever mensagem" />
-          <button type="submit" className="btn primary" disabled={busy || !texto.trim()}>Enviar</button>
+          <input aria-label="Mensagem" value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)} placeholder={nome ? `Escreve a ${nome}` : "Escrever mensagem"} />
+          <button type="submit" className="btn primary" aria-label="Enviar" disabled={busy || !texto.trim()}><span className="mtxt">Enviar</span><Ic n="seta" s={20} /></button>
         </form>
       )}
     </div>
@@ -211,9 +283,18 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
     onChanged?.();
     if (sim === false) { toast("Match passado"); fechar.current(); return; }
     setM(r);
-    if (sim) toast(r.estado === "aceite" ? "É match!" : "Sim registado. Falta a resposta do outro lado.");
+    if (sim) toast(r.estado === "aceite" ? (r.ambito === "base" ? "Match aceite" : "É match!") : "Sim registado. Falta a resposta do outro lado.");
   }, [onChanged, toast]);
   const { responder, passar, busy, extra } = useResponder(feito);
+  // A primeira vez que se abre um match da rede já aceite, mostra-se o momento do match.
+  const [festa, setFesta] = useState(false);
+  const pronto = m?.id, novoMatch = m?.estado === "aceite" && m.ambito === "rede" && !m.contacto_em && !opera && !clientId;
+  useEffect(() => {
+    if (!novoMatch) return;
+    try { if (localStorage.getItem(`opera-ematch-${pronto}`)) return; localStorage.setItem(`opera-ematch-${pronto}`, "1"); } catch { /* sem armazenamento */ }
+    setFesta(true);
+  }, [novoMatch, pronto]);
+  if (festa) return <EMatch m={m} onFalar={() => setFesta(false)} onContinuar={() => fechar.current()} />;
   if (!m) return <Modal title="A carregar…" onClose={onClose}><div className="empty">A carregar…</div></Modal>;
   const aceite = m.estado === "aceite";
   const abrir = (lead) => { onClose(); onOpenLead(lead); };
@@ -222,8 +303,9 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
     <>
       <Modal title={aceite ? "É match" : FORCA[m.forca]} onClose={onClose} wide>
         {m.direto && <div className="banner blue">{m.meu_lado === "oferta" ? "Comprador direto: é um investidor, sem outro consultor do lado da compra." : "Oportunidade fora do mercado, acompanhada por um consultor da Rede OPERA."}</div>}
-        <div className="mdois"><Lado c={m.oferta} onOpenLead={abrir} /><Lado c={m.procura} onOpenLead={abrir} /></div>
-        <div className="panel"><h3>Porque encaixam</h3><Razoes m={m} />
+        {m.ambito === "rede" && !aceite && m.meu_lado ? <div className="mcartao"><CartaoRede m={m} /><MinhaLead m={m} /></div>
+          : <div className="mdois"><Quem c={m.oferta} onOpenLead={abrir} /><Quem c={m.procura} onOpenLead={abrir} /></div>}
+        <div className="panel"><h3>Porque encaixam</h3><Encaixa m={m} colunas />
           <span className="sub" style={{ margin: 0, fontSize: 12 }}>É uma sugestão. Zona, valor e estado confirmam-se entre consultores.</span></div>
         {aceite && t && (
           <div className="panel mcontacto">
@@ -236,7 +318,7 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
         {aceite && !opera && <Seguimento m={m} onFeito={(r) => { setM(r); onChanged?.(); }} />}
         {aceite && m.ambito === "rede" && <ConversaMatch m={m} clientId={clientId} opera={opera} onChanged={onChanged} />}
         {!opera && m.estado === "sugerido" && (m.eu_disse_sim
-          ? <div className="banner blue">Já disseram que sim. O outro lado tem {faltam(m.expira_em)} para responder.
+          ? <div className="banner blue">Já disseste que sim. O outro lado tem {faltam(m.expira_em)} para responder.
             <button type="button" className="link" style={{ marginLeft: 10 }} disabled={busy} onClick={() => passar(m)}>Retirar o sim</button></div>
           : (
             <div className="actions">
