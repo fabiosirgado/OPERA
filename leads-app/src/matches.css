@@ -105,7 +105,7 @@ button.mquem:hover{border-color:var(--blue);background:var(--blueSoft)}.mquem>b{
 .mdeckt{display:flex;justify-content:space-between;align-items:baseline}.mdeckt span{font-size:13px;color:var(--mute)}
 .mdeck{overflow:visible;padding:0}.mdk{position:relative;padding-bottom:12px}.mfundo{position:absolute;left:14px;right:14px;top:20px;bottom:0;border-radius:20px;background:#C7D7F7}
 .mcartao{position:relative;border-radius:20px;background:#fff;border:1px solid var(--line2);overflow:hidden;display:flex;flex-direction:column}.mcartao.arr{min-height:480px;touch-action:pan-y;user-select:none;cursor:grab}
-.mart{height:250px;flex:none;position:relative}.mart svg,.mfoto svg,.mma svg,.mrarte svg,.mpilha svg{display:block}
+.mart{height:250px;flex:none;position:relative}.mart svg,.mfoto svg,.mma svg,.mpilha svg{display:block}
 .mcorpo{padding:18px 20px;display:flex;flex-direction:column;gap:6px}.mcorpo small{font-size:14px;color:var(--mute)}.mcorpo h2{font-size:26px;line-height:1.15}.mcorpo strong{font-size:18px}.mcorpo>span{color:#334155;font-size:14px}
 .mselo{position:absolute;top:22px;padding:8px 14px;border-radius:8px;color:#fff;font-size:17px;font-weight:700}.mselo.sim{left:20px;background:#14532D;transform:rotate(-7deg)}.mselo.nao{right:20px;background:var(--navy);transform:rotate(7deg)}
 .mcad{margin-top:auto;padding:0 20px 18px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
@@ -115,10 +115,6 @@ button.mquem:hover{border-color:var(--blue);background:var(--blueSoft)}.mquem>b{
 .modal .mcartao{border-radius:14px}.modal .mart{height:200px}
 
 /* regras */
-.mregras{background:var(--navy);color:#fff;border-radius:20px;overflow:hidden;display:flex;flex-direction:column}.mregras.larga{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);max-width:900px}
-.mrarte{min-height:190px}.mrtxt{padding:32px;display:flex;flex-direction:column;gap:22px}.mrtxt h2{font-size:30px}.mrtxt p{margin:8px 0 0;font-size:16px;line-height:1.5;color:var(--navyText)}
-.mrtxt ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}.mrtxt li{display:flex;gap:14px}.mrtxt li i{font-style:normal;font-size:21px;font-weight:700;color:#8FB4FF;width:18px;flex:none}.mrtxt li>span{display:flex;flex-direction:column;gap:3px}.mrtxt li span span{line-height:1.45;color:var(--navyText)}.mrbt{display:flex;gap:10px}
-@media (max-width:760px){.mregras.larga{grid-template-columns:minmax(0,1fr)}}
 
 /* é match */
 .ematch{position:fixed;inset:0;z-index:80;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
@@ -158,7 +154,6 @@ button.mquem:hover{border-color:var(--blue);background:var(--blueSoft)}.mquem>b{
 .mm .mtamb{background:#0B1530;border-color:#0B1530;color:#DCE4F7;border-radius:18px;padding:16px 18px}.mm .mtamb b{color:#fff;font-size:15px}.mm .mtamb .link{color:#8FB4FF}
 .mm .macoes{border:0;padding:0}.mm .macoes .btn{flex:1 1 auto;justify-content:center;min-height:48px;border-radius:12px}.mm .macoes .btn.primary{flex-basis:100%}
 .mm .mcartao{border-radius:24px}.mm .mart{height:215px}.mm .mcorpo h2{font-size:27px}.mm .mbot .mb{min-height:58px;border-radius:18px;font-size:16px}
-.mm .mregras{margin:-18px -16px;border-radius:0;padding:24px 24px 40px}.mm .mrarte{height:180px;min-height:0;border-radius:20px;overflow:hidden}.mm .mrtxt{padding:24px 0 0}.mm .mrbt{flex-direction:column}.mm .mrbt .contorno{border-color:transparent}
 .mm .mclist{flex:none;max-height:none;margin:0 -16px;border-radius:0;border-width:1px 0}.mm .mclist button{min-height:84px;padding:14px 16px}.mm .mclist .cl b{font-size:16px}.mm .mclist .cl small{font-size:14px}.mm .mclist .mini{width:52px;height:52px;font-size:16px}.mm .mclist .mli{width:52px;height:52px}
 .mm .thread{height:calc(100dvh - 74px);min-height:420px;margin:-18px -16px 0;border:0;border-radius:0;background:var(--bg)}.mm .thread .th{background:var(--bg);border:0;padding:12px 16px 4px}.mm .thread .th .back{display:inline-flex}.mm .thread .composer{background:#fff}
 .mm .mth .th>b{font-family:"Space Grotesk",Inter,sans-serif;font-size:20px;font-weight:600}.mm .mfase{margin:6px 16px 0;background:#fff;border:1px solid #DCE2F0;border-radius:18px;padding:14px 16px}.mm .mfase>div b{font-size:16px}

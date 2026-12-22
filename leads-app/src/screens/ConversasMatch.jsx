@@ -59,13 +59,12 @@ export default function ConversasMatch({ ctx, geral, chatVersion, version, selec
 
 function ComConsultor({ m, ctx, tele, onVoltar, onChanged, sugestao }) {
   const t = m.consultor || {};
-  const comissao = !m.direto && <span className="met ok">{tele ? "50/50 aceite" : "Comissão 50/50 aceite"}</span>;
   return (
     <section className="thread mth" aria-label={`Conversa com ${t.nome}`}>
       <header className="th">{onVoltar && <button type="button" className="mvb" aria-label="Voltar" onClick={onVoltar}><Ic n="voltar" /></button>}
-        <b>{t.nome}</b>{!tele && <><span>{t.telefone}</span>{comissao}</>}
+        <b>{t.nome}</b>{!tele && <span>{t.telefone}</span>}
         {t.telefone && <a className="btn sm" href={`tel:${t.telefone}`} onClick={() => matchMarcar(m.id, "contacto").then(onChanged).catch(() => {})}>Ligar</a>}</header>
-      <div className="mfase"><div><b>{tituloDe(m.oferta)}</b>{tele ? comissao : <button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id)}>{estadoMatch(m)[0]}. Atualizar</button>}</div><Fases m={m} />
+      <div className="mfase"><div><b>{tituloDe(m.oferta)}</b>{!tele && <button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id)}>{estadoMatch(m)[0]}. Atualizar</button>}</div><Fases m={m} />
         {tele && <button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id)}>Já houve visita ou negócio? Atualizar</button>}</div>
       <ConversaMatch m={m} privada={Boolean(ctx.verComo)} inteira onChanged={onChanged} sugestao={sugestao} onSugestao={ctx.onOpenMatch} onOpenLead={ctx.onOpenLead} />
     </section>

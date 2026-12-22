@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { carteira, carteiraApagar, carteiraGuardar, carteiraImportar, matchLista, matchMarcar, matchVer, perfisLead, redeEntrar, referenciaResponder, referencias } from "../lib/matchesApi.js";
+import { carteira, carteiraApagar, carteiraGuardar, carteiraImportar, matchLista, matchMarcar, matchVer, perfisLead, referenciaResponder, referencias } from "../lib/matchesApi.js";
 import { faltam, linhasDeImoveis, oQue, porCasa, precoFrase, precoTexto, primeiroNome, quando, tipoDeCasa, tituloDe } from "../lib/matches.js";
 import { fmtDate } from "../lib/format.js";
 import { enablePush, pushState } from "../lib/push.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
-import { Arte, Ic, Moradia } from "../ui/matchArt.jsx";
+import { Arte, Ic } from "../ui/matchArt.jsx";
 import { CartaoRede, EMatch, Encaixa, Estado, Etiqueta, Lado, MatchCard, MinhaLead, PerfilForm, PorCasa, Quem, useResponder } from "../ui/matchBits.jsx";
 import { useTelemovel } from "../ui/useTelemovel.js";
 
@@ -20,7 +20,7 @@ export default function Matches({ ctx, estado, version, onChanged }) {
   const n = (l) => (l[0] ? ` (${l[0].length})` : "");
   const casas = base[0] ? porCasa(base[0]).length : 0;
   const nBase = [investidor ? "Nas tuas leads" : "Na tua base", base[0] ? ` (${casas})` : ""], nRede = [investidor ? "Oportunidades" : "OPERA", estado.rede ? n(rede) : ""];
-  const principais = semMatch ? [["rede", nRede]] : investidor ? [["rede", nRede], ["base", nBase]] : [["base", nBase], ...(estado.rede || estado.rede_convite ? [["rede", nRede]] : [])];
+  const principais = semMatch ? [["rede", nRede]] : investidor ? [["rede", nRede], ["base", nBase]] : [["base", nBase], ...(estado.rede ? [["rede", nRede]] : [])];
   const outras = [["aceites", "Matches aceites"], ["carteira", investidor ? "O que procuras" : "Imóveis ativos"], ...(investidor && !semMatch ? [["passadas", "Passadas à OPERA"]] : []), ...(estado.recebe_referencias ? [["referencias", "Referências"]] : [])];
   const nomes = Object.fromEntries([...principais.map(([k, l]) => [k, l[0]]), ...outras]);
   const [escolhida, setTab] = useState(null);
@@ -33,8 +33,7 @@ export default function Matches({ ctx, estado, version, onChanged }) {
       {(ver === "referencias" || ver === "passadas") && <Referencias key={ver} ctx={ctx} passadas={ver === "passadas"} version={version} onChanged={onChanged} />}
       {ver === "base" && <Base ctx={ctx} tele={tele} investidor={investidor} lista={base} onChanged={onChanged} onVoltar={() => ir("inicio")} />}
       {ver === "rede" && semMatch && <Amostra ctx={ctx} estado={estado} onCriterios={() => ir("carteira")} />}
-      {ver === "rede" && !semMatch && (estado.rede_convite ? <Regras tele={tele} investidor={investidor} estado={estado} onEntrou={onChanged} onAgoraNao={() => ir(tele ? "inicio" : "base")} />
-        : <Rede ctx={ctx} tele={tele} estado={estado} lista={rede} espera={espera[0]} aceites={aceites} onChanged={onChanged} onVerAceites={() => ir("aceites")} />)}
+      {ver === "rede" && !semMatch && <Rede ctx={ctx} tele={tele} estado={estado} lista={rede} espera={espera[0]} aceites={aceites} onChanged={onChanged} onVerAceites={() => ir("aceites")} />}
       {ver === "aceites" && <Aceites ctx={ctx} list={aceites[0]} />}
       {ver === "carteira" && <Carteira investidor={investidor} clientId={ctx.verComo} onChanged={onChanged} />}
     </>
@@ -43,8 +42,7 @@ export default function Matches({ ctx, estado, version, onChanged }) {
     return (
       <div className="mm">
         {ver === "inicio" ? <Inicio ctx={ctx} estado={estado} investidor={investidor} semMatch={semMatch} base={base[0]} rede={rede[0]} outras={outras} conta={conta} nomes={nomes} onIr={ir} />
-          : ver === "rede" && estado.rede_convite && !semMatch ? corpo
-            : <>{ver !== "base" && <header className="mvolta"><button type="button" aria-label="Voltar" onClick={() => ir("inicio")}><Ic n="voltar" /></button><h1>{nomes[ver]}</h1>{ver === "rede" && rede[0]?.length > 0 && <span>1 de {rede[0].length}</span>}</header>}{corpo}</>}
+          : <>{ver !== "base" && <header className="mvolta"><button type="button" aria-label="Voltar" onClick={() => ir("inicio")}><Ic n="voltar" /></button><h1>{nomes[ver]}</h1>{ver === "rede" && rede[0]?.length > 0 && <span>1 de {rede[0].length}</span>}</header>}{corpo}</>}
       </div>
     );
   }
@@ -68,12 +66,12 @@ function Inicio({ ctx, estado, investidor, semMatch, base, rede, outras, conta, 
     <>
       <header className="mola"><span>OPERA Leads</span><h1>Olá, {primeiroNome(ctx.nome)}. {novos ? `Tens ${novos} ${novos === 1 ? "match novo" : "matches novos"}.` : "Estes são os teus matches."}</h1></header>
       {!ctx.verComo && <LigarAvisos />}
-      {(estado.rede || estado.rede_convite || semMatch) && (
+      {(estado.rede || semMatch) && (
         <section className="mbrede">
-          <div className="mbt"><h2>{nomes.rede}</h2><span>{semMatch ? "" : estado.rede_convite ? "Tens convite" : rede ? (rede.length ? `${rede.length} ${rede.length === 1 ? "cartão" : "cartões"} hoje` : "Sem cartões novos") : ""}</span></div>
+          <div className="mbt"><h2>{nomes.rede}</h2><span>{semMatch ? "" : rede ? (rede.length ? `${rede.length} ${rede.length === 1 ? "cartão" : "cartões"} hoje` : "Sem cartões novos") : ""}</span></div>
           <div className="mpilha" aria-hidden="true"><i /><i /><div><Arte c={{ lado: "oferta" }} /></div></div>
           <p>{investidor ? "Casas fora do mercado, antes de chegarem aos portais." : "Casas e compradores de outros consultores, antes de chegarem ao mercado."}</p>
-          <button type="button" className="mb" onClick={() => onIr("rede")}>{estado.rede_convite ? "Ver como funciona" : semMatch ? "Ver quantas encaixam" : "Ver cartões"}</button>
+          <button type="button" className="mb" onClick={() => onIr("rede")}>{semMatch ? "Ver quantas encaixam" : "Ver cartões"}</button>
         </section>)}
       {!semMatch && <section className="mbase">
         <div className="mbt"><h2>{nomes.base}</h2><span>{base ? `${casas.length} ${casas.length === 1 ? "casa" : "casas"}` : ""}</span></div>
@@ -245,23 +243,6 @@ export function ListaBase({ list, children }) {
       {!ver.length && <div className="panel empty">Nada por responder aqui.</div>}
       <PorCasa key={ver === fortes ? "f" : "p"} list={ver}>{children}</PorCasa>
     </>
-  );
-}
-
-// As regras, só na primeira vez. Aceita o administrador da conta e fica registado quem e quando.
-const REGRAS = [["Antes do match, ninguém vê nomes", "Só aparecem a zona, a tipologia e o valor aproximado."], ["Só há match com dois sins", "Vês logo o nome e o contacto do outro lado. A OPERA regista o match."]];
-function Regras({ tele, investidor, estado, onEntrou, onAgoraNao }) {
-  const [run, busy] = useAction();
-  const regras = [...REGRAS, investidor ? ["Falas com o consultor da casa", "Cada casa é acompanhada pelo consultor que a angariou."] : ["Comissão partilhada 50/50", "Fica aceite antes de começar qualquer conversa."], [`Resposta em ${estado.horas} horas`, "Depois disso, o cartão deixa de estar disponível."]];
-  return (
-    <section className={`mregras ${tele ? "" : "larga"}`} aria-label="Matches entre clientes OPERA">
-      <div className="mrarte"><Moradia /></div>
-      <div className="mrtxt"><div><h2>Entra nos matches da OPERA</h2><p>{investidor ? "Casas fora do mercado, com consultores da OPERA." : "Negócios fora do mercado, entre consultores da OPERA."}</p></div>
-        <ol>{regras.map(([a, b], i) => <li key={a}><i>{i + 1}</i><span><b>{a}</b><span>{b}</span></span></li>)}</ol>
-        {!estado.pode_aceitar_regras && <p>Quem aceita é o administrador da tua conta.</p>}
-        <div className="mrbt"><button type="button" className="mb" disabled={busy || !estado.pode_aceitar_regras} onClick={() => run(redeEntrar, "Já estás dentro").then((r) => { if (r) onEntrou(); })}>Aceitar e entrar</button>
-          <button type="button" className="mb contorno" onClick={onAgoraNao}>Agora não</button></div></div>
-    </section>
   );
 }
 

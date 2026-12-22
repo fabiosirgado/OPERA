@@ -20,7 +20,6 @@ const Compradores = () => (
     <circle cx="218" cy="92" r="26" fill={AZ} /><path d="M168 190c2-42 22-60 50-60s48 18 50 60z" fill={AZ} /></svg>
 );
 export const Arte = ({ c }) => (c.lado === "procura" ? <Compradores /> : c.tipo === "moradia" ? <Moradia /> : <Predio />);
-export { Moradia };
 
 const P = {
   voltar: <path d="M15 5l-7 7l7 7" />, certo: <path d="M5 12.500l4.500 4.500L19 7.500" />, x: <path d="M6 6l12 12M18 6L6 18" />, seta: <path d="M5 12h14M13 6l6 6l-6 6" />, abrir: <path d="M9 5l7 7l-7 7" />,
