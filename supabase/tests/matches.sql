@@ -95,7 +95,7 @@ begin
   update public.match_clientes set regras_aceites_em = now() where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
   select id into m2 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a')) and procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_b'));
   perform pg_temp.falha(format('select public.match_ver(%L)', m2), 'Este match%', 'rede desligada: nem pelo endereço se abre');
-  perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), '%não está ligada%', 'rede desligada: não se responde');
+  perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), '%não estão ligados%', 'rede desligada: não se responde');
 
   -- Investidor
   perform pg_temp.como('ui');
@@ -111,7 +111,7 @@ begin
 
   -- Ligar a rede: convidados, só entram depois de aceitarem as regras
   update public.match_clientes set regras_aceites_em = null where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
-  perform pg_temp.como('ub'); perform pg_temp.falha('select public.match_rede_entrar()', '%ainda não está ligada%', 'rede desligada: não há regras para aceitar');
+  perform pg_temp.como('ub'); perform pg_temp.falha('select public.match_rede_entrar()', '%ainda não estão ligados%', 'rede desligada: não há regras para aceitar');
   perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72);
   perform pg_temp.como('ub');
   perform pg_temp.ok((public.match_estado() ->> 'rede_convite')::boolean and not (public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]', 'convidado: vê as regras e nenhum cartão');
