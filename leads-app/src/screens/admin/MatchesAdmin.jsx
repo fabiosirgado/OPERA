@@ -77,7 +77,7 @@ function Painel({ onOpenMatch }) {
       </div>
       <h2 className="mdh">Receita e definições</h2>
       <div className="stats">
-        {[["Valor dos negócios", euros(d.valor)], ["Receita mensal do Match", euros(d.receita_match)], ["Investidores com Match", d.investidores], ["Referências aceites", `${d.referencias.aceites} de ${d.referencias.passadas}`], ["Receita de referências", euros(d.referencias.valor)]].map(([l, v]) => <div key={l} className="stat"><span>{l}</span><b>{v}</b></div>)}
+        {[["Valor dos negócios", euros(d.valor)], ["Receita mensal do Match", euros(d.receita_match)], ["Investidores com Match", d.investidores], ["Referências aceites", `${d.referencias.aceites} de ${d.referencias.passadas}`]].map(([l, v]) => <div key={l} className="stat"><span>{l}</span><b>{v}</b></div>)}
       </div>
       <div className="panel"><h3>Do match ao negócio</h3><div className="tbl"><table><thead><tr><th>Passo</th>{GRUPOS.map(([k, l]) => <th key={k} className="n">{l}</th>)}<th className="n">Total</th></tr></thead>
         <tbody>{PASSOS.map(([k, l]) => <tr key={k}><td>{l}</td>{GRUPOS.map(([g]) => <td key={g} className="n">{d.funil[g][k]}</td>)}<td className="n"><b>{soma(k)}</b></td></tr>)}</tbody></table></div>
@@ -90,9 +90,8 @@ function Painel({ onOpenMatch }) {
           <td className="n">{c.ofertas}</td><td className="n">{c.procuras}</td><td className="n">{c.por_ver}</td><td className="n">{c.aceites}</td><td><button type="button" className="link" onClick={() => setEdit({ ...c, mensalidade: c.mensalidade ?? d.config.match_investidor_valor, valido_ate: c.valido_ate ?? "", zonas_texto: c.zonas_texto ?? "" })}>Editar</button></td></tr>)}</tbody></table></div></div>
       <div className="panel mph"><div><h3>Rede OPERA {d.config.rede_ligada ? "ligada" : "desligada"}</h3><p className="sub">{d.config.limite_diario} cartões por dia e {d.config.horas_resposta} horas para responder. {d.repetidas > 0 && `Pares bloqueados porque os dois clientes já têm a mesma pessoa: ${d.repetidas}.`}</p></div>
         <button type="button" className={`btn ${d.config.rede_ligada ? "" : "primary"}`} disabled={busy} onClick={rede}>{d.config.rede_ligada ? "Desligar a rede" : "Ligar a rede"}</button></div>
-      <div className="panel mph"><div><h3>Preços</h3><p className="sub">Match para investidores: {euros(d.config.match_investidor_valor)} por mês, além do SA. Referência aceite por um consultor: {euros(d.config.referencia_valor)}. Valores sem IVA.</p></div>
+      <div className="panel mph"><div><h3>Preços</h3><p className="sub">Match para investidores: {euros(d.config.match_investidor_valor)} por mês, além do SA. Valor sem IVA.</p></div>
         <button type="button" className="btn" onClick={() => setPrecos({ ...d.config })}>Mudar</button></div>
-      {d.referencias_por_faturar.length > 0 && <div className="panel"><h3>Referências a faturar no período</h3>{d.referencias_por_faturar.map((r) => <div key={r.cliente} className="mcart"><b>{r.cliente}</b><span>{r.n} × referência · {euros(r.valor)}</span></div>)}</div>}
       <div className="panel mph"><div><h3>Leitura das notas</h3><p className="sub">A IA lê sozinha as notas novas das leads qualificadas dos clientes com matches ligados. O botão lê já as que faltam.</p></div>
         <button type="button" className="btn" disabled={busy} onClick={lerNotas}>{ler != null ? `A ler, faltam ${ler}` : "Ler as notas"}</button></div>
       {edit && <Modal title={edit.nome} onClose={() => setEdit(null)}><form className="mform" onSubmit={guardar}>
@@ -104,13 +103,12 @@ function Painel({ onOpenMatch }) {
           <label className="f">Acesso ao Match<select value={edit.acesso} onChange={set("acesso")}><option value="amostra">Só amostra (ainda não paga)</option><option value="completo">Completo</option></select></label>
           <div className="g2"><label className="f">Match por mês (€)<input type="number" min="0" step="any" required value={edit.mensalidade} onChange={set("mensalidade")} /></label>
             <label className="f">Pago até (opcional)<input type="date" value={edit.valido_ate} onChange={set("valido_ate")} /></label></div></>
-          : <><label className="radio"><input type="checkbox" checked={edit.recebe_referencias} onChange={set("recebe_referencias")} />Recebe referências de investidores ({euros(d.config.referencia_valor)} cada)</label>
+          : <><label className="radio"><input type="checkbox" checked={edit.recebe_referencias} onChange={set("recebe_referencias")} />Recebe referências de investidores</label>
             {edit.recebe_referencias && <label className="f">Zonas em que trabalha<input required value={edit.zonas_texto} onChange={set("zonas_texto")} placeholder="Ex.: Odivelas, Loures" /></label>}</>}
         <div className="actions"><button type="button" className="btn" onClick={() => setEdit(null)}>Cancelar</button><button type="submit" className="btn primary" disabled={busy}>Guardar</button></div></form></Modal>}
       {precos && <Modal title="Preços" onClose={() => setPrecos(null)}><form className="mform" onSubmit={(e) => { e.preventDefault(); run(() => matchConfigGuardar(precos).then(() => true), "Guardado").then((r) => { if (r) { setPrecos(null); load().catch(() => {}); } }); }}>
         <label className="f">Match para investidores, por mês (€)<input type="number" min="0" step="any" required value={precos.match_investidor_valor} onChange={(e) => setPrecos({ ...precos, match_investidor_valor: e.target.value })} /></label>
-        <label className="f">Cada referência aceite (€)<input type="number" min="0" step="any" required value={precos.referencia_valor} onChange={(e) => setPrecos({ ...precos, referencia_valor: e.target.value })} /></label>
-        <span className="sub" style={{ margin: 0 }}>O novo valor do Match vale para clientes novos. O das referências vale para as próximas que forem aceites.</span>
+        <span className="sub" style={{ margin: 0 }}>O novo valor vale para clientes novos.</span>
         <div className="actions"><button type="submit" className="btn primary" disabled={busy}>Guardar</button></div></form></Modal>}
     </div>
   );

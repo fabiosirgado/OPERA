@@ -157,7 +157,7 @@ function Referencias({ ctx, passadas, version, onChanged }) {
       {d.recebidas.length > 0 && <div className="panel"><h3>Já recebidas · {d.recebidas.length}</h3>{d.recebidas.map((r) => (
         <button key={r.id} type="button" className="mfalta" disabled={!r.lead_id} onClick={() => ctx.onOpenLead(r.lead_id)}><span><b>{r.nome || "Lead apagada"}</b><small>Passada por {r.investidor || "um investidor"}</small></span><span>{fmtDate(r.aceite_em)}</span></button>))}</div>}
       {aceitar && <Modal title="Aceitar esta referência?" onClose={() => setAceitar(null)}>
-        <span>A lead entra na tua base com o nome e o contacto do proprietário. Conta nas condições que combinaste com a OPERA.</span>
+        <span>A lead entra na tua base com o nome e o contacto do proprietário.</span>
         <div className="actions"><button type="button" className="btn" onClick={() => setAceitar(null)}>Voltar</button><button type="button" className="btn primary" disabled={busy} onClick={() => responder(aceitar, true)}>Aceitar referência</button></div></Modal>}
     </>
   );
