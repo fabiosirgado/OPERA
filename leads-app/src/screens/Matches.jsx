@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { carteira, carteiraApagar, carteiraGuardar, carteiraImportar, matchLista, referenciaResponder, referencias } from "../lib/matchesApi.js";
-import { euros, faltam, linhasDeImoveis, oQue, precoTexto } from "../lib/matches.js";
+import { faltam, linhasDeImoveis, oQue, precoTexto } from "../lib/matches.js";
+import { fmtDate } from "../lib/format.js";
 import { enablePush, pushState } from "../lib/push.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { Forca, Lado, MatchCard, PerfilForm, Razoes, useResponder } from "../ui/matchBits.jsx";
@@ -73,7 +74,7 @@ function Referencias({ ctx, passadas, version, onChanged }) {
   const load = useCallback(() => referencias().then(setD), []);
   useEffect(() => { run(load); }, [load, run, version]);
   if (!d) return <div className="empty">A carregar…</div>;
-  const responder = (r, sim) => run(() => referenciaResponder(r.id, sim, sim ? d.valor : null), sim ? "A lead já está na vossa base" : "Referência recusada")
+  const responder = (r, sim) => run(() => referenciaResponder(r.id, sim), sim ? "A lead já está na vossa base" : "Referência recusada")
     .then(async (x) => { setAceitar(null); await load().catch(() => {}); onChanged(); if (x?.lead_id) ctx.onOpenLead(x.lead_id); });
   if (passadas) return !d.passadas.length
     ? <div className="panel empty">Quando uma casa não vos interessar, abram a lead e passem-na à rede. Com a autorização do proprietário, um consultor da zona fica com ela.</div>
@@ -85,13 +86,13 @@ function Referencias({ ctx, passadas, version, onChanged }) {
           <Lado c={r.cartao} titulo="Quer vender" />
           <span className="sub" style={{ margin: 0, fontSize: 13 }}>Passado por um investidor, com autorização do proprietário. O primeiro a aceitar fica com ele.</span>
           <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => responder(r, false)}>Recusar</button>
-            <button type="button" className="btn sm primary" disabled={busy} onClick={() => setAceitar(r)}>Aceitar por {euros(d.valor)}</button></div></article>))}</div>
+            <button type="button" className="btn sm primary" disabled={busy} onClick={() => setAceitar(r)}>Aceitar referência</button></div></article>))}</div>
       {!d.disponiveis.length && <div className="panel empty">Não há referências na vossa zona. Avisamos quando houver.</div>}
       {d.recebidas.length > 0 && <div className="panel"><h3>Já recebidas · {d.recebidas.length}</h3>{d.recebidas.map((r) => (
-        <button key={r.id} type="button" className="mfalta" disabled={!r.lead_id} onClick={() => ctx.onOpenLead(r.lead_id)}><span><b>{r.nome || "Lead apagada"}</b><small>Passada por {r.investidor || "um investidor"}</small></span><span>{euros(r.valor)}</span></button>))}</div>}
+        <button key={r.id} type="button" className="mfalta" disabled={!r.lead_id} onClick={() => ctx.onOpenLead(r.lead_id)}><span><b>{r.nome || "Lead apagada"}</b><small>Passada por {r.investidor || "um investidor"}</small></span><span>{fmtDate(r.aceite_em)}</span></button>))}</div>}
       {aceitar && <Modal title="Aceitar esta referência?" onClose={() => setAceitar(null)}>
-        <span>A lead entra na vossa base com o nome e o contacto do proprietário. Custa <b>{euros(d.valor)}</b>, com ou sem negócio, e a OPERA junta à próxima fatura.</span>
-        <div className="actions"><button type="button" className="btn" onClick={() => setAceitar(null)}>Voltar</button><button type="button" className="btn primary" disabled={busy} onClick={() => responder(aceitar, true)}>Aceitar por {euros(d.valor)}</button></div></Modal>}
+        <span>A lead entra na vossa base com o nome e o contacto do proprietário. Conta nas condições que combinaram com a OPERA.</span>
+        <div className="actions"><button type="button" className="btn" onClick={() => setAceitar(null)}>Voltar</button><button type="button" className="btn primary" disabled={busy} onClick={() => responder(aceitar, true)}>Aceitar referência</button></div></Modal>}
     </>
   );
 }

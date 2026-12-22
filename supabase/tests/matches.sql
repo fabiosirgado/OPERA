@@ -3,7 +3,7 @@
 begin;
 create temp table t_ids (k text primary key, id uuid not null default gen_random_uuid());
 grant select on t_ids to authenticated;
-insert into t_ids (k) values ('A'), ('B'), ('I'), ('ua'), ('ua2'), ('ub'), ('ui'), ('op'), ('casa_a'), ('comp_a'), ('casa_b'), ('comp_b'), ('rep_a'), ('rep_b'), ('longe_a'), ('casa_i');
+insert into t_ids (k) values ('A'), ('B'), ('I'), ('ua'), ('ua2'), ('ub'), ('ui'), ('op'), ('gl'), ('casa_a'), ('comp_a'), ('casa_b'), ('comp_b'), ('rep_a'), ('rep_b'), ('longe_a'), ('casa_i');
 create function pg_temp.i(p text) returns uuid language sql stable as $$ select id from t_ids where k = p $$;
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', case when p is null then '' else jsonb_build_object('sub', pg_temp.i(p), 'role', 'authenticated', 'aal', 'aal2')::text end, true) $$;
@@ -16,10 +16,10 @@ begin
 end $$;
 
 insert into public.clients (id, name, phone, leads_enabled, leads_status) select id, 'Teste match ' || k, case k when 'I' then '210000003' end, true, 'ativo' from t_ids where k in ('A', 'B', 'I');
-insert into auth.users (id, email) select id, 'match.' || k || '@example.com' from t_ids where k in ('ua', 'ua2', 'ub', 'ui', 'op');
-insert into public.profiles (id, role, email) select id, 'cliente', 'match.' || k || '@example.com' from t_ids where k in ('ua', 'ua2', 'ub', 'ui', 'op') on conflict (id) do nothing;
+insert into auth.users (id, email) select id, 'match.' || k || '@example.com' from t_ids where k in ('ua', 'ua2', 'ub', 'ui', 'op', 'gl');
+insert into public.profiles (id, role, email) select id, 'cliente', 'match.' || k || '@example.com' from t_ids where k in ('ua', 'ua2', 'ub', 'ui', 'op', 'gl') on conflict (id) do nothing;
 update public.profiles p set full_name = 'Pessoa ' || t.k, leads_status = 'ativo', email = 'match.' || t.k || '@example.com',
-   leads_role = case t.k when 'op' then 'admin' when 'ua2' then 'cliente' else 'cliente_admin' end,
+   leads_role = case t.k when 'op' then 'admin' when 'gl' then 'gestor' when 'ua2' then 'cliente' else 'cliente_admin' end,
    client_id = case t.k when 'ua' then pg_temp.i('A') when 'ua2' then pg_temp.i('A') when 'ub' then pg_temp.i('B') when 'ui' then pg_temp.i('I') end
   from t_ids t where t.id = p.id;
 insert into public.leads (id, client_id, name, phone, stage_id, qualification, entry_stage)
@@ -78,6 +78,7 @@ begin
   perform public.match_carteira_guardar('{"titulo":"Fundo Segredo","zonas_texto":"Odivelas","tipo":"apartamento","quartos_min":2,"preco":320000,"estrategia":"Comprar para arrendar"}');
 
   v := public.match_estado();
+  perform pg_temp.ok(v::text !~ 'mensalidade|500', 'o investidor não recebe o preço do Match');
   perform pg_temp.ok((v ->> 'amostra')::int = 1 and not (v ->> 'acesso')::boolean, 'sem Match o investidor vê só quantas casas encaixam');
   perform pg_temp.ok(not exists (select 1 from public.matches where direto and client_procura = pg_temp.i('I')), 'e os consultores não recebem um comprador que não pode responder');
   perform pg_temp.como('op');
@@ -123,7 +124,9 @@ begin
   perform pg_temp.como('ub');
   perform public.match_marcar(m2, 'visita'); perform public.match_marcar(m2, 'negocio', 300000);
   perform pg_temp.ok((select count(*) from public.matches where estado = 'sugerido' and oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a'))) = 0, 'casa vendida sai dos outros matches');
-  perform pg_temp.falha('select public.match_painel()', 'Só para a equipa%', 'o cliente não vê o painel');
+  perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'o cliente não vê o painel');
+  perform pg_temp.como('gl');
+  perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'um gestor de leads também não vê os valores');
   perform pg_temp.como('op');
   v := public.match_painel();
   perform pg_temp.ok((v -> 'funil' -> 'rede' ->> 'aceite')::int >= 1 and (v -> 'funil' -> 'rede' ->> 'negocio')::int >= 1 and (v ->> 'valor')::numeric >= 300000, 'o painel conta o match, o negócio e o valor');
@@ -175,15 +178,15 @@ begin
   v := public.match_referencias_lista();
   perform pg_temp.ok(jsonb_array_length(v -> 'disponiveis') = 1 and v::text !~* 'Proprietária do|910000009|Teste match I', 'o consultor vê a referência sem nome nem contacto');
   m := (v -> 'disponiveis' -> 0 ->> 'id')::uuid;
-  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 50)', m), 'O valor da referência mudou%', 'não aceita por um valor diferente do atual');
+  perform pg_temp.ok(not (v ? 'valor'), 'o consultor não recebe o valor da referência');
   perform pg_temp.como('ub'); perform public.match_referencia_responder(m, false);
   perform pg_temp.ok(jsonb_array_length(public.match_referencias_lista() -> 'disponiveis') = 0, 'quem recusa deixa de a ver');
-  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 100)', m), 'Esta referência já não%', 'e já não a pode aceitar');
+  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true)', m), 'Esta referência já não%', 'e já não a pode aceitar');
   perform pg_temp.como('ua');
-  v := public.match_referencia_responder(m, true, 100);
+  v := public.match_referencia_responder(m, true);
   perform pg_temp.ok((select client_id = pg_temp.i('A') and name = 'Proprietária do Investidor' and source = 'Referência de investidor' from public.leads where id = (v ->> 'lead_id')::uuid), 'ao aceitar, a lead nasce na base do consultor');
   perform pg_temp.ok(exists (select 1 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = (v ->> 'lead_id')::uuid)), 'e entra logo nos matches dele');
-  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 100)', m), 'Esta referência já não%', 'só um consultor fica com ela');
+  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true)', m), 'Esta referência já não%', 'só um consultor fica com ela');
   perform pg_temp.como('op');
   v := public.match_painel();
   perform pg_temp.ok((v ->> 'receita_match')::numeric >= 500 and (v -> 'referencias' ->> 'valor')::numeric >= 100, 'o painel mostra a receita do Match e das referências');

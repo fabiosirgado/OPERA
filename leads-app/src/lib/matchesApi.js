@@ -34,7 +34,7 @@ export const matchConfigGuardar = (c) => rpc("match_config_guardar", { p_rede: c
 export const referencias = (client = null) => rpc("match_referencias_lista", { p_client: client });
 export const referir = (lead, autorizado) => rpc("match_referir", { p_lead: lead, p_autorizado: autorizado });
 export const referirRetirar = (lead) => rpc("match_referir_retirar", { p_lead: lead });
-export const referenciaResponder = (id, sim, valor = null) => rpc("match_referencia_responder", { p_id: id, p_sim: sim, p_valor: valor });
+export const referenciaResponder = (id, sim) => rpc("match_referencia_responder", { p_id: id, p_sim: sim });
 
 // Leitura das notas antigas pela IA (só admin): poucas leads de cada vez, o ecrã repete até acabar.
 export async function matchLerNotas() {
