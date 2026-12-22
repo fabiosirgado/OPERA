@@ -43,6 +43,7 @@ export const TEMPLATE = `
     <button class="op-tab" role="tab" data-tab="documentos" aria-selected="false">Contratos e faturas</button>
     <button class="op-tab" role="tab" data-tab="banco" aria-selected="false">Banco</button>
     <button class="op-tab" role="tab" data-tab="operacao" aria-selected="false">Operação</button>
+    <button class="op-tab" role="tab" data-tab="matches" aria-selected="false">Matches</button>
     <button class="op-tab" role="tab" data-tab="definicoes" aria-selected="false">Definições</button>
     <button class="op-tab" role="tab" data-tab="acessos" aria-selected="false">Acessos</button>
   </nav>
@@ -340,6 +341,9 @@ export const TEMPLATE = `
       </dl>
     </div>
   </section>
+
+  <!-- MATCHES -->
+  <section class="op-page" id="matches" hidden></section>
 
   <!-- ACESSOS -->
   <section class="op-page opg" id="acessos" hidden></section>

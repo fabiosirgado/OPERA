@@ -8,6 +8,8 @@ import NewLeadAlerts from "./ui/NewLeadAlerts.jsx";
 import AppSetup from "./ui/AppSetup.jsx";
 import VersaoNova from "./ui/VersaoNova.jsx";
 import { forgetDevice } from "./lib/push.js";
+import { matchEstado } from "./lib/matchesApi.js";
+import { MatchModal } from "./ui/matchBits.jsx";
 import Pipeline from "./screens/Pipeline.jsx";
 import Hoje from "./screens/Hoje.jsx";
 import LeadModal from "./screens/LeadModal.jsx";
@@ -21,6 +23,8 @@ const ImportExport = lazy(() => import("./screens/ImportExport.jsx"));
 const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 const Entradas = lazy(() => import("./screens/Entradas.jsx"));
 const Conversas = lazy(() => import("./screens/Conversas.jsx"));
+const Matches = lazy(() => import("./screens/Matches.jsx"));
+const MatchesEquipa = lazy(() => import("./screens/MatchesEquipa.jsx"));
 const Fila = lazy(() => import("./screens/Fila.jsx"));
 const WhatsApp = lazy(() => import("./screens/WhatsApp.jsx"));
 const AdminDashboard = lazy(() => import("./screens/admin/AdminDashboard.jsx"));
@@ -43,13 +47,32 @@ export default function Shell({ access }) {
   }, [opera]);
   // Dashboard de Setting: a equipa OPERA vê sempre; um cliente só o vê se for de setting (ver clientCfg, mais abaixo).
   const [clienteSetting, setClienteSetting] = useState(false);
+  // Matches: a equipa OPERA vê sempre; o cliente só quando a OPERA lhe liga os matches.
+  const [matchInfo, setMatchInfo] = useState(null);
+  const loadMatches = useCallback(() => { matchEstado().then(setMatchInfo).catch(() => setMatchInfo({ ativo: false })); }, []);
+  const [matchVersion, setMatchVersion] = useState(0);
+  const onMatches = useCallback(() => { setMatchVersion((v) => v + 1); loadMatches(); }, [loadMatches]);
+  useEffect(() => {
+    loadMatches();
+    const t = setInterval(() => { if (document.visibilityState === "visible") loadMatches(); }, 60_000);
+    return () => clearInterval(t);
+  }, [loadMatches]);
+  const investidor = !opera && matchInfo?.ativo && matchInfo.tipo === "investidor";
+  const comMatches = matchInfo?.ativo ? [["matches", "Matches"]] : [];
   const items = opera
-    ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
-    : [["pipeline", "As vossas leads"], ["conversa", "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
+    ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ...comMatches, ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
+    : investidor ? [...comMatches, ["conversa", "Conversa com a OPERA"], ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])]
+    : [["pipeline", "As vossas leads"], ...comMatches, ["conversa", "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
   const [view, setView] = useState(() => ((opera && read(VIEW_KEY) === "admin") || items.some(([k]) => k === read(VIEW_KEY)) ? read(VIEW_KEY) : items[0][0]));
   const go = (v) => { setView(v); write(VIEW_KEY, v); };
   // Sem acesso ao Dashboard Admin (ou retirado): volta ao primeiro ecrã.
   useEffect(() => { if (adminNivel === null && view === "admin") go(items[0][0]); });
+
+  // Os matches só se sabem depois de o servidor responder: um investidor não tem leads, começa logo neles.
+  useEffect(() => {
+    if (!matchInfo) return;
+    if (investidor ? !items.some(([k]) => k === view) : view === "matches" && !matchInfo.ativo) go(items[0][0]);
+  });
 
   const [stages, setStages] = useState([]);
   const [labels, setLabels] = useState([]);
@@ -187,12 +210,14 @@ export default function Shell({ access }) {
     onChanged: () => { bump(); },
     onRefsChanged: () => { loadRefs(); bump(); },
     onOpenLead: (id) => setModal({ kind: "lead", id }),
+    onOpenMatch: (id, client = null) => setModal({ kind: "match", id, client }),
+    onMatches,
     onGo: (v) => go(v),
     onNewLead: () => setModal({ kind: "newLead" }),
     onNewStage: () => setModal({ kind: "newStage" }),
     onOpenLabels: (client) => setModal((m) => ({ kind: "labels", back: m?.kind === "lead" ? m.id : null, client })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setting, bump, loadRefs]);
+  }), [profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setting, bump, loadRefs, onMatches]);
 
   // Links dos emails e das notificações: ?lead=<id> abre logo a ficha e ?conversa=<cliente> a conversa (depois do login).
   const openFromLink = (search) => {
@@ -209,6 +234,11 @@ export default function Shell({ access }) {
     }
     const id = params.get("lead");
     const chat = params.get("conversa");
+    const match = params.get("match");
+    const cliente = params.get("cliente");
+    const uuid = (x) => /^[0-9a-f-]{36}$/i.test(x || "");
+    if (uuid(match) && (!opera || uuid(cliente))) { go("matches"); setModal({ kind: "match", id: match, client: opera ? cliente : null }); return; }
+    if (params.get("matches")) { go("matches"); return; }
     if (id && /^[0-9a-f-]{36}$/i.test(id)) setModal({ kind: "lead", id });
     else if (chat && /^[0-9a-f-]{36}$/i.test(chat)) openChat(chat);
   };
@@ -240,6 +270,7 @@ export default function Shell({ access }) {
             <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => go(k)}>
               {label}{k === "hoje" && dueToday > 0 && <span className="badge">{dueToday}</span>}
               {k === "pipeline" && newCount > 0 && <span className="badge new" title="Leads novas por pegar">{newCount}</span>}
+              {k === "matches" && !opera && (matchInfo?.novos || 0) + (matchInfo?.por_ler || 0) > 0 && <span className="badge new" title="Matches por ver">{matchInfo.novos + matchInfo.por_ler}</span>}
               {(k === "conversas" || k === "conversa") && unread > 0 && <span className="badge msg" title="Mensagens por ler">{unread}</span>}
             </button>
           ))}
@@ -276,6 +307,8 @@ export default function Shell({ access }) {
         {stages.length > 0 && view === "hoje" && <Hoje ctx={ctx} />}
         {stages.length > 0 && view === "fila" && <Fila ctx={ctx} />}
         {stages.length > 0 && view === "io" && <ImportExport ctx={ctx} />}
+        {view === "matches" && matchInfo?.ativo && (opera ? <MatchesEquipa ctx={ctx} version={matchVersion} />
+          : <Matches ctx={ctx} estado={matchInfo} version={matchVersion} onChanged={onMatches} />)}
         {(view === "conversas" || view === "conversa") && (
           <Conversas ctx={ctx} list={chats} selected={chatClient} onSelect={setChatClient} chatVersion={chatVersion} onRead={loadChats} />
         )}
@@ -286,13 +319,14 @@ export default function Shell({ access }) {
         {view === "clientes" && <Clientes profile={profile} onRefsChanged={ctx.onRefsChanged} />}
         {view === "equipa" && <Equipa profile={profile} client={myClient} />}
         {view === "privacidade" && <Privacidade />}
-        {view === "admin" && adminNivel && <AdminDashboard nivel={adminNivel} onOpenLead={ctx.onOpenLead} />}
+        {view === "admin" && adminNivel && <AdminDashboard nivel={adminNivel} onOpenLead={ctx.onOpenLead} onOpenMatch={ctx.onOpenMatch} />}
         </Suspense>
       </main>
 
       <NewLeadAlerts alerts={alerts} onClose={closeAlert}
         onOpen={(id) => { setAlerts((a) => a.filter((x) => x.id !== id && x.lead !== id)); setModal({ kind: "lead", id }); }} />
       {modal?.kind === "lead" && <LeadModal key={modal.id} id={modal.id} ctx={ctx} onClose={closeModal} />}
+      {modal?.kind === "match" && <MatchModal key={modal.id} id={modal.id} clientId={modal.client} opera={opera} onClose={closeModal} onOpenLead={ctx.onOpenLead} onChanged={onMatches} />}
       {modal?.kind === "newLead" && <NewLeadModal ctx={ctx} onClose={closeModal} />}
       {modal?.kind === "newStage" && <StageModal ctx={refCtx} onClose={closeModal} />}
       {modal?.kind === "labels" && (
