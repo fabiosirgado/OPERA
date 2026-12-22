@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { matchEmFalta, matchEstado, matchLista } from "../lib/matchesApi.js";
 import { ClientTag } from "../ui/bits.jsx";
 import { useAction } from "../ui/feedback.jsx";
-import { MatchCard } from "../ui/matchBits.jsx";
+import { MatchCard, PorCasa } from "../ui/matchBits.jsx";
 import { Carteira } from "./Matches.jsx";
 
 // Equipa OPERA: que pergunta vale mais em cada lead e os matches de cada cliente (só para ver, quem responde é o cliente).
@@ -42,7 +42,9 @@ export default function MatchesEquipa({ ctx, version }) {
       )}
       {client && estado && !estado.ativo && <div className="panel empty">Este cliente ainda não tem os matches ligados. Liga-se no Dashboard Admin, separador Matches.</div>}
       {listas && estado?.ativo && [["aceites", "Aceites"], ["base", "Por responder na própria base"], ["rede", "Cartões da rede por responder"]].map(([k, t]) => listas[k].length > 0 && (
-        <div key={k} className="panel"><h3>{t} · {listas[k].length}</h3><div className="mlista">{listas[k].map((m) => <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id, client)} />)}</div></div>))}
+        <div key={k} className="panel"><h3>{t} · {listas[k].length}</h3>
+          {k === "base" ? <PorCasa key={client} list={listas[k]}>{(m) => <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id, client)} />}</PorCasa>
+            : <div className="mlista">{listas[k].map((m) => <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id, client)} />)}</div>}</div>))}
       {client && estado?.ativo && <Carteira key={client} investidor={estado.tipo === "investidor"} clientId={client} />}
     </>
   );

@@ -2,6 +2,8 @@
 .mtabs .ubadge{margin-left:2px}
 .mlista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
 .mlista.curta{margin-top:10px}
+.mcasa{margin-top:22px}.mch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:10px}.mch h3{margin:0}.mch span{color:var(--mute);font-size:14px}.mch b{font-size:13px;margin-left:auto}
+.mmais{margin-top:12px}
 .mcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
 .mtop{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mforca,.mdireto,.mnovo{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}

@@ -3,7 +3,7 @@ import { matchLista, perfilLeadGuardar, perfisLead, referencias, referir, referi
 import { oQue, precoTexto } from "../lib/matches.js";
 import { objetivoTipos } from "../lib/format.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
-import { MatchCard, PerfilForm } from "../ui/matchBits.jsx";
+import { MatchCard, PerfilForm, VerMais } from "../ui/matchBits.jsx";
 
 const TODOS = [["oferta", "Imóvel à venda", "Proprietário"], ["procura", "O que procura", "Comprador"]];
 
@@ -67,7 +67,7 @@ export default function LeadMatchPanel({ lead, ctx }) {
       )}
       {matches.length > 0 && (
         <div className="panel"><h3>Matches desta lead · {matches.length}</h3>
-          <div className="mlista curta">{matches.slice(0, 5).map((m) => <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id, client)} />)}</div></div>
+          <VerMais curta list={matches}>{(m) => <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id, client)} />}</VerMais></div>
       )}
     </>
   );

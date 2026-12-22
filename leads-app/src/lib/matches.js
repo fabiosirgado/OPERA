@@ -11,6 +11,13 @@ export const euros = (n) => (n == null ? "" : `${eur.format(Number(n))} €`);
 export const oQue = (c) => [c.tipologia, c.tipo ? TIPOS[c.tipo] : null].filter(Boolean).join(" · ") || "Imóvel por definir";
 export const precoTexto = (c) => (c.preco == null ? "Valor por confirmar" : c.lado === "oferta" ? euros(c.preco) : `até ${euros(c.preco)}`);
 
+// Junta os matches por casa. A lista já vem do melhor para o pior, por isso as casas e os compradores ficam por essa ordem.
+export function porCasa(list) {
+  const casas = new Map();
+  for (const m of list) { const k = m.casa ?? m.id; if (!casas.has(k)) casas.set(k, []); casas.get(k).push(m); }
+  return [...casas].map(([id, matches]) => ({ id, casa: matches[0].oferta, matches }));
+}
+
 // Horas que faltam para o match expirar.
 export function faltam(expira, agora = Date.now()) {
   if (!expira) return "";

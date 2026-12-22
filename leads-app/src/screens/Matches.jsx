@@ -4,7 +4,7 @@ import { faltam, linhasDeImoveis, oQue, precoTexto } from "../lib/matches.js";
 import { fmtDate } from "../lib/format.js";
 import { enablePush, pushState } from "../lib/push.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
-import { Forca, Lado, MatchCard, PerfilForm, Razoes, useResponder } from "../ui/matchBits.jsx";
+import { Forca, Lado, MatchCard, PerfilForm, PorCasa, Razoes, useResponder } from "../ui/matchBits.jsx";
 
 // Matches do cliente. Consultor: a própria base, a Rede OPERA, os aceites e os imóveis. Investidor: oportunidades, aceites e critérios.
 export default function Matches({ ctx, estado, version, onChanged }) {
@@ -112,12 +112,12 @@ function Base({ ctx, investidor, version, onChanged }) {
       <div className="pills">{[["forte", "Fortes", fortes], ["provavel", "Prováveis", outros]].map(([k, l, x]) =>
         <button key={k} type="button" className={`pill ${ver === x ? "on" : ""}`} aria-pressed={ver === x} onClick={() => setFiltro(k)}>{l} · {x.length}</button>)}</div>
       {!ver.length && <div className="panel empty">Nada por responder aqui.</div>}
-      <div className="mlista">{ver.map((m) => (
+      <PorCasa key={ver === fortes ? "f" : "p"} list={ver}>{(m) => (
         <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
           <Razoes m={m} />
           <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => passar(m)}>Passar</button>
             <button type="button" className="btn sm primary" disabled={busy} onClick={() => responder(m, true)}>{investidor ? "Interessa-nos" : "Aceitar match"}</button></div>
-        </MatchCard>))}</div>
+        </MatchCard>)}</PorCasa>
       {extra}
     </>
   );

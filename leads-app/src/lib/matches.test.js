@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { euros, faltam, linhasDeImoveis, numero, precoTexto } from "./matches.js";
+import { euros, faltam, linhasDeImoveis, numero, porCasa, precoTexto } from "./matches.js";
 
 describe("matches", () => {
   it("lê preços escritos de várias formas", () => {
@@ -24,5 +24,10 @@ describe("matches", () => {
     expect(faltam(new Date(5 * 3600e3 + 10).toISOString(), 0)).toBe("5 horas");
     expect(precoTexto({ lado: "procura", preco: 300000 })).toBe(`até ${euros(300000)}`);
     expect(precoTexto({ lado: "oferta", preco: null })).toBe("Valor por confirmar");
+  });
+  it("junta os compradores da mesma casa sem perder nenhum", () => {
+    const m = (id, casa) => ({ id, casa, oferta: { nome: casa } });
+    const r = porCasa([m(1, "a"), m(2, "b"), m(3, "a"), ...[4, 5, 6, 7, 8].map((n) => m(n, "a"))]);
+    expect(r.map((c) => [c.id, c.matches.length])).toEqual([["a", 7], ["b", 1]]);
   });
 });
