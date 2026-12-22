@@ -73,6 +73,9 @@ begin
   v := public.match_lista('base');
   update public.match_perfis set preco = 900000 where lead_id = pg_temp.i('comp_a');
   perform pg_temp.ok((select forca from public.matches where procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_a')) and ambito = 'base' and estado = 'sugerido') <> 'forte', 'casa muito abaixo do valor não é forte');
+  update public.match_perfis set preco = null, quartos_min = null where lead_id = pg_temp.i('casa_a');
+  perform pg_temp.ok((select forca from public.matches where procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_a')) and ambito = 'base' and estado = 'sugerido') = 'explorar', 'só com a zona não é um match provável');
+  update public.match_perfis set preco = 300000, quartos_min = 3 where lead_id = pg_temp.i('casa_a');
   update public.match_perfis set preco = 310000 where lead_id = pg_temp.i('comp_a');
   v := public.match_lista('base');
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 ->> 'forca' = 'forte', 'um match forte na própria base (e Faro fica de fora)');
