@@ -131,7 +131,7 @@ button.mquem:hover{border-color:var(--blue);background:var(--blueSoft)}.mquem>b{
   .mfotos{display:block;position:relative;height:385px}.mfoto{position:absolute;width:56%;box-shadow:0 8px 24px rgba(11,21,48,.18)}.mfoto>div{height:120px}.mfoto b{font-size:18px}.mfoto:nth-child(1){left:0;top:4px;transform:rotate(-5deg)}.mfoto:nth-child(2){right:0;top:122px;transform:rotate(5deg)}.mfim{margin-top:auto}}
 
 /* conversas */
-.mclist{flex-basis:320px}.mentre{margin:0;padding:14px 14px 8px;font-size:12px;color:var(--mute);border-bottom:1px solid #EEF2F7}.mfalar{justify-content:center;min-height:50px}.mclist .cl b{overflow-wrap:anywhere}.mclist .cl em{font-style:normal;font-size:12px;font-weight:600;color:var(--blueDark)}.mclist .msug{background:var(--blueSoft)}.mponto{width:10px;height:10px;border-radius:50%;background:var(--blue)}
+.mclist{flex-basis:320px}.mfalar{justify-content:center;min-height:50px}.mclist .cl b{overflow-wrap:anywhere}.mclist .cl em{font-style:normal;font-size:12px;font-weight:600;color:var(--blueDark)}.mclist .msug{background:var(--blueSoft)}.mponto{width:10px;height:10px;border-radius:50%;background:var(--blue)}
 .mth .th{flex-wrap:wrap}.mth .th>b{font-size:16px}.mth .th>span:not(.met){color:var(--mute)}.mth .th .btn{margin-left:auto}
 .mvb{width:40px;height:40px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;padding:0;margin-left:-8px}
 .mfase{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}.mfase>div{display:flex;justify-content:space-between;align-items:center;gap:8px}.mfase .link{align-self:flex-start}

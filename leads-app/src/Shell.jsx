@@ -216,7 +216,7 @@ export default function Shell({ access }) {
     onRefsChanged: () => { loadRefs(); bump(); },
     onOpenLead: (id) => setModal({ kind: "lead", id }),
     onOpenMatch: (id, client = null) => setModal({ kind: "match", id, client }),
-    onFalar: (id) => { setModal(null); setConversaSel(id); if (opera) { setChatClient(`match:${id}`); go("conversas"); } else go("conversa"); },
+    onFalar: (id) => { setModal(null); setConversaSel(id); go("conversa"); },
     onMatches, matchInfo,
     onGo: (v) => go(v),
     onNewLead: () => setModal({ kind: "newLead" }),

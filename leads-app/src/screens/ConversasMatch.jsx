@@ -67,7 +67,7 @@ function ComConsultor({ m, ctx, tele, onVoltar, onChanged, sugestao }) {
         {t.telefone && <a className="btn sm" href={`tel:${t.telefone}`} onClick={() => matchMarcar(m.id, "contacto").then(onChanged).catch(() => {})}>Ligar</a>}</header>
       <div className="mfase"><div><b>{tituloDe(m.oferta)}</b>{tele ? comissao : <button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id)}>{estadoMatch(m)[0]}. Atualizar</button>}</div><Fases m={m} />
         {tele && <button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id)}>Já houve visita ou negócio? Atualizar</button>}</div>
-      <ConversaMatch m={m} clientId={ctx.verComo ?? null} inteira onChanged={onChanged} sugestao={sugestao} onSugestao={ctx.onOpenMatch} onOpenLead={ctx.onOpenLead} />
+      <ConversaMatch m={m} privada={Boolean(ctx.verComo)} inteira onChanged={onChanged} sugestao={sugestao} onSugestao={ctx.onOpenMatch} onOpenLead={ctx.onOpenLead} />
     </section>
   );
 }
