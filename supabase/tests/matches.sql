@@ -95,7 +95,7 @@ begin
   perform pg_temp.falha(format('select public.match_lista(''base'', %L)', pg_temp.i('A')), 'Sem acesso%', 'B não pede a lista do A');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m), 'Este match%', 'B não responde a um match do A');
   perform pg_temp.ok(public.match_lista('rede') = '[]', 'rede desligada: não aparece nada');
-  update public.match_clientes set regras_aceites_em = now() where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
+  perform private.match_recalcular(null);
   select id into m2 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a')) and procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_b'));
   perform pg_temp.falha(format('select public.match_ver(%L)', m2), 'Este match%', 'rede desligada: nem pelo endereço se abre');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), '%não estão ligados%', 'rede desligada: não se responde');
@@ -112,17 +112,14 @@ begin
   perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"completo"}');
   perform pg_temp.ok((select mensalidade from public.match_clientes where client_id = pg_temp.i('I')) = 500, 'o Match do investidor fica a 500 € por mês');
 
-  -- Ligar a rede: convidados, só entram depois de aceitarem as regras
-  update public.match_clientes set regras_aceites_em = null where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
-  perform pg_temp.como('ub'); perform pg_temp.falha('select public.match_rede_entrar()', '%ainda não estão ligados%', 'rede desligada: não há regras para aceitar');
+  -- Ligar a rede: quem a OPERA põe dentro vê logo os cartões, sem regras para aceitar
   perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72);
   perform pg_temp.como('ub');
-  perform pg_temp.ok((public.match_estado() ->> 'rede_convite')::boolean and not (public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]', 'convidado: vê as regras e nenhum cartão');
-  perform public.match_rede_entrar();
-  perform pg_temp.ok((public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]', 'B entrou, mas não vê nada de quem ainda não aceitou');
-  perform pg_temp.como('ua2'); perform pg_temp.falha('select public.match_rede_entrar()', 'Só o administrador%', 'um utilizador normal não aceita as regras');
-  perform pg_temp.como('ua'); perform public.match_rede_entrar();
-  perform pg_temp.como('ui'); perform public.match_rede_entrar();
+  perform pg_temp.ok((public.match_estado() ->> 'rede')::boolean and not (public.match_estado() ? 'rede_convite') and jsonb_array_length(public.match_lista('rede')) = 1, 'rede ligada: entra sem convite nem regras');
+  perform pg_temp.como('op'); update public.match_clientes set rede = false where client_id = pg_temp.i('A'); perform private.match_recalcular(null);
+  perform pg_temp.como('ub'); perform pg_temp.ok(public.match_lista('rede') = '[]', 'desligar um cliente tira as casas dele aos outros');
+  perform pg_temp.como('ua'); perform pg_temp.ok(not (public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]' and jsonb_array_length(public.match_lista('base')) > 0, 'e ele fica só com a própria base');
+  update public.match_clientes set rede = true where client_id = pg_temp.i('A'); perform private.match_recalcular(null);
   select id into m2 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a')) and procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_b'));
   perform pg_temp.como('op');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), 'Só o cliente%', 'a OPERA não aceita pelo cliente');

@@ -17,7 +17,6 @@ const gravar = async (name, args) => {
 
 export const matchEstado = (client = null) => rpc("match_estado", { p_client: client });
 export const matchConversas = (client = null) => rpc("match_conversas", { p_client: client });
-export const redeEntrar = () => gravar("match_rede_entrar", {}).then(() => true);
 export const matchEquipa = () => rpc("match_equipa", {});
 export const matchLista = (vista, client = null, lead = null) => rpc("match_lista", { p_vista: vista, p_client: client, p_lead: lead });
 export const matchVer = (id, client = null) => rpc("match_ver", { p_match: id, p_client: client });
