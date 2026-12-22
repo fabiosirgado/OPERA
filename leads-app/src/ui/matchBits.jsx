@@ -226,7 +226,7 @@ export function ConversaMatch({ m, clientId, opera, onChanged, sugestao, onSuges
       {!inteira && <h3>Conversa</h3>}
       <div className="mmsgs" ref={box} role="log">
         {inteira && <button type="button" className="mctx" disabled={!eu.lead_id} onClick={() => onOpenLead(eu.lead_id)}>
-          <small>Match aceite {quando(m.aceite_em)}{eu.lead_id ? ". Abrir a tua lead" : ""}</small><b>{eu.lado === "oferta" ? tituloDe(eu) : `${eu.nome} ${tituloDe(eu).replace("Procura", "procura")}`}</b><span>{precoFrase(eu)}. {eu.lado === "oferta" ? `O comprador é de ${nome}.` : `A casa é de ${nome}.`}</span></button>}
+          <small>Match aceite {quando(m.aceite_em)}{eu.lead_id ? (opera ? ". Abrir a lead" : ". Abrir a tua lead") : ""}</small><b>{eu.lado === "oferta" ? tituloDe(eu) : `${eu.nome} ${tituloDe(eu).replace("Procura", "procura")}`}</b><span>{precoFrase(eu)}. {eu.lado === "oferta" ? `O comprador é de ${nome}.` : `A casa é de ${nome}.`}</span></button>}
         {msgs && !msgs.length && <span className="sub">{opera ? "Ainda não escreveram aqui." : "Ainda sem mensagens. Um olá chega para começar."}</span>}
         {(msgs || []).map((x) => <div key={x.id} className={`mmsg ${x.minha ? "minha" : ""}`}><small><b>{primeiroNome(x.autor)}</b> {fmtWhen(x.criado_em)}</small>{x.texto}</div>)}
         {sugestao && <button type="button" className="mmaisum" onClick={() => onSugestao(sugestao.id)}><span className="mma"><Arte c={sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta} /></span>
@@ -274,7 +274,8 @@ function Seguimento({ m, onFeito }) {
 }
 
 // Janela do match, aberta das listas, da ficha da lead e das notificações.
-export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, onChanged }) {
+// A conversa não vive aqui: onFalar abre-a em Conversas. deAviso: veio de uma notificação ou email, vai direto à conversa.
+export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, onChanged, onFalar, deAviso }) {
   const [m, setM] = useState(null);
   const toast = useToast();
   const fechar = useRef(onClose); fechar.current = onClose;
@@ -294,7 +295,15 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
     try { if (localStorage.getItem(`opera-ematch-${pronto}`)) return; localStorage.setItem(`opera-ematch-${pronto}`, "1"); } catch { /* sem armazenamento */ }
     setFesta(true);
   }, [novoMatch, pronto]);
-  if (festa) return <EMatch m={m} onFalar={() => setFesta(false)} onContinuar={() => fechar.current()} />;
+  const falar = useRef(onFalar); falar.current = onFalar;
+  useEffect(() => {
+    if (!deAviso || opera || m?.estado !== "aceite" || m.ambito !== "rede") return;
+    let vista = !novoMatch;
+    try { vista = vista || Boolean(localStorage.getItem(`opera-ematch-${m.id}`)); } catch { vista = true; }
+    if (vista) falar.current?.(m.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m?.id]);
+  if (festa) return <EMatch m={m} onFalar={() => { setFesta(false); onFalar?.(m.id); }} onContinuar={() => fechar.current()} />;
   if (!m) return <Modal title="A carregar…" onClose={onClose}><div className="empty">A carregar…</div></Modal>;
   const aceite = m.estado === "aceite";
   const abrir = (lead) => { onClose(); onOpenLead(lead); };
@@ -316,7 +325,7 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
           </div>
         )}
         {aceite && !opera && <Seguimento m={m} onFeito={(r) => { setM(r); onChanged?.(); }} />}
-        {aceite && m.ambito === "rede" && <ConversaMatch m={m} clientId={clientId} opera={opera} onChanged={onChanged} />}
+        {aceite && m.ambito === "rede" && onFalar && <button type="button" className="btn primary mfalar" onClick={() => onFalar(m.id)}><Ic n="conversa" s={20} />{opera ? "Ver a conversa" : `Falar com ${primeiroNome(t?.nome)}`}{m.por_ler > 0 && !opera && <span className="ubadge">{m.por_ler}</span>}</button>}
         {!opera && m.estado === "sugerido" && (m.eu_disse_sim
           ? <div className="banner blue">Já disseste que sim. O outro lado tem {faltam(m.expira_em)} para responder.
             <button type="button" className="link" style={{ marginLeft: 10 }} disabled={busy} onClick={() => passar(m)}>Retirar o sim</button></div>
