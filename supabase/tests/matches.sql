@@ -213,6 +213,8 @@ begin
   perform pg_temp.ok(not exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'e a mesma lead não é lida duas vezes');
   perform public.match_ia_falhou(pg_temp.i('casa_a')); perform public.match_ia_falhou(pg_temp.i('casa_a'));
   perform pg_temp.ok(exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'se falhar, volta à fila');
+  perform public.match_ia_falhou(pg_temp.i('casa_a'), false);
+  perform pg_temp.ok(exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'falha do serviço não gasta tentativas');
   perform public.match_ia_falhou(pg_temp.i('casa_a'));
   perform pg_temp.ok(not exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'à terceira falha desiste');
 end $$;

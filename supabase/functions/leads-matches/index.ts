@@ -90,7 +90,9 @@ async function notas() {
   await Promise.all(((data ?? []) as Lead[]).map(async (l) => {
     try { await ler(claude, l); lidas++; } catch (e) {
       falhas++; console.error(`leads-matches: lead ${l.id}:`, msg(e));
-      await db.rpc("match_ia_falhou", { p_lead: l.id });
+      // Chave, saldo ou serviço em baixo: não é culpa da lead, por isso não gasta tentativas.
+      const servico = e instanceof Anthropic.APIError && ([401, 403, 429].includes(e.status ?? 0) || (e.status ?? 500) >= 500 || /credit/i.test(e.message));
+      await db.rpc("match_ia_falhou", { p_lead: l.id, p_contar: !servico });
     }
   }));
   return { lidas, falhas };

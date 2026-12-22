@@ -48,9 +48,10 @@ begin
     from public.leads l where l.id = any (v_ids)), '[]'::jsonb);
 end;
 $$;
-create function public.match_ia_falhou(p_lead uuid) returns void
+-- p_contar falso: a falha não é da lead (chave, saldo ou serviço em baixo). Volta à fila sem gastar tentativas.
+create function public.match_ia_falhou(p_lead uuid, p_contar boolean default true) returns void
 language sql security definer set search_path = 'public' as $$
-  update public.match_ia_lidas set lida_em = '-infinity', falhas = falhas + 1 where lead_id = p_lead;
+  update public.match_ia_lidas set lida_em = '-infinity', falhas = falhas + p_contar::int where lead_id = p_lead;
 $$;
 -- A função chama isto no fim: se ainda houver trabalho, volta a correr.
 create function public.match_continuar() returns boolean
@@ -86,7 +87,7 @@ end $$;
 select cron.unschedule('match-avisos');
 select cron.schedule('match-processar', '*/5 * * * *', $$select private.match_kick() where exists (select 1 from public.match_avisos where estado = 'pendente' and proxima <= now()) or exists (select 1 from private.match_ia_pendentes())$$);
 
-revoke execute on function private.match_kick(), private.match_ia_pendentes(), public.match_ia_claim(integer), public.match_ia_falhou(uuid), public.match_continuar(), public.match_ler_notas(boolean) from public, anon, authenticated;
+revoke execute on function private.match_kick(), private.match_ia_pendentes(), public.match_ia_claim(integer), public.match_ia_falhou(uuid, boolean), public.match_continuar(), public.match_ler_notas(boolean) from public, anon, authenticated;
 grant execute on function public.match_ler_notas(boolean) to authenticated;
 
 -- Importar outra vez o mesmo Excel atualiza os imóveis (pelo link ou, sem link, pela referência) e não volta a abrir os já fechados.
