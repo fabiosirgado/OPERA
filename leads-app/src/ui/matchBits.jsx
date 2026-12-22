@@ -76,7 +76,7 @@ export function CartaoRede({ m, children }) {
     <>
       <div className="mart"><Arte c={c} />{children}</div>
       <div className="mcorpo">
-        <small>{c.lado === "oferta" ? "Casa fora do mercado" : c.origem === "investidor" ? "Comprador direto, sem outro consultor" : "Comprador da rede"}</small>
+        <small>{c.lado === "oferta" ? "Casa fora do mercado" : c.origem === "investidor" ? "Comprador direto, sem outro consultor" : "Comprador de outro cliente OPERA"}</small>
         <h2>{tituloDe(c)}</h2>
         <strong>{precoFrase(c)}</strong>
         {c.extras?.length > 0 && <span>{c.lado === "oferta" ? "Tem " : "Precisa de "}{c.extras.join(", ")}.</span>}
@@ -126,7 +126,7 @@ export function MatchCard({ m, onOpen, children }) {
         {[m.oferta, m.procura].map((c) => (
           <span key={c.lado} className={`mmini ${c.lado}`}>
             <small>{c.lado === "oferta" ? "Tem" : "Procura"}</small>
-            <b>{c.nome || (c.origem === "investidor" ? "Investidor" : "Rede OPERA")}</b>
+            <b>{c.nome || (c.origem === "investidor" ? "Investidor" : "Cliente OPERA")}</b>
             <span>{[c.tipologia, c.zona].filter(Boolean).join(" · ")}</span>
             <strong>{precoTexto(c)}</strong>
           </span>
@@ -230,7 +230,7 @@ export function ConversaMatch({ m, clientId, opera, onChanged, sugestao, onSuges
         {msgs && !msgs.length && <span className="sub">{opera ? "Ainda não escreveram aqui." : "Ainda sem mensagens. Um olá chega para começar."}</span>}
         {(msgs || []).map((x) => <div key={x.id} className={`mmsg ${x.minha ? "minha" : ""}`}><small><b>{primeiroNome(x.autor)}</b> {fmtWhen(x.criado_em)}</small>{x.texto}</div>)}
         {sugestao && <button type="button" className="mmaisum" onClick={() => onSugestao(sugestao.id)}><span className="mma"><Arte c={sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta} /></span>
-          <span><b>A rede encontrou mais um</b><span>{tituloDe(sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta)}. Encaixa com {eu.nome}.</span><span className="mver2">Ver cartão <Ic n="seta" s={18} /></span></span></button>}
+          <span><b>A OPERA encontrou mais um</b><span>{tituloDe(sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta)}. Encaixa com {eu.nome}.</span><span className="mver2">Ver cartão <Ic n="seta" s={18} /></span></span></button>}
       </div>
       {!opera && (
         <form onSubmit={enviar}>
@@ -311,7 +311,7 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
   return (
     <>
       <Modal title={aceite ? "É match" : FORCA[m.forca]} onClose={onClose} wide>
-        {m.direto && <div className="banner blue">{m.meu_lado === "oferta" ? "Comprador direto: é um investidor, sem outro consultor do lado da compra." : "Oportunidade fora do mercado, acompanhada por um consultor da Rede OPERA."}</div>}
+        {m.direto && <div className="banner blue">{m.meu_lado === "oferta" ? "Comprador direto: é um investidor, sem outro consultor do lado da compra." : "Oportunidade fora do mercado, acompanhada por um consultor da OPERA."}</div>}
         {m.ambito === "rede" && !aceite && m.meu_lado ? <div className="mcartao"><CartaoRede m={m} /><MinhaLead m={m} /></div>
           : <div className="mdois"><Quem c={m.oferta} onOpenLead={abrir} /><Quem c={m.procura} onOpenLead={abrir} /></div>}
         <div className="panel"><h3>Porque encaixam</h3><Encaixa m={m} colunas />

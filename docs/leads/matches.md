@@ -32,7 +32,7 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 
 ## Passagem à produção
 
-1. Aplicar as onze migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+1. Aplicar as doze migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
 2. Publicar a função nova `leads-matches`, depois o site.
 3. No Dashboard Admin, separador Matches: ligar um cliente; a leitura das notas começa sozinha (ou no botão).
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.

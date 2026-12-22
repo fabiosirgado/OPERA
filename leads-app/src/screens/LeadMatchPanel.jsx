@@ -53,14 +53,14 @@ export default function LeadMatchPanel({ lead, ctx }) {
         );
       })}
       {investidor && ctx.matchInfo.rede && perfis.oferta?.zonas.length > 0 && (ref ? (
-        <div className="panel"><h3>Passada à rede</h3><span className="sub" style={{ fontSize: 13 }}>{ref.estado === "aceite" ? `${ref.consultor} ficou com este proprietário.` : "À espera que um consultor da zona aceite."}</span>
-          {ref.estado === "disponivel" && <button type="button" className="link" disabled={busy} onClick={() => run(() => referirRetirar(lead.id), "Referência retirada").then(() => load().catch(() => {}))}>Retirar da rede</button>}</div>
-      ) : <button type="button" className="btn" onClick={() => setPassar({ ok: false })}>Não nos interessa, passar à rede</button>)}
-      {passar && <Modal title="Passar à Rede OPERA" onClose={() => setPassar(null)}>
+        <div className="panel"><h3>Passada à OPERA</h3><span className="sub" style={{ fontSize: 13 }}>{ref.estado === "aceite" ? `${ref.consultor} ficou com este proprietário.` : "À espera que um consultor da zona aceite."}</span>
+          {ref.estado === "disponivel" && <button type="button" className="link" disabled={busy} onClick={() => run(() => referirRetirar(lead.id), "Referência retirada").then(() => load().catch(() => {}))}>Retirar</button>}</div>
+      ) : <button type="button" className="btn" onClick={() => setPassar({ ok: false })}>Não nos interessa, passar à OPERA</button>)}
+      {passar && <Modal title="Passar à OPERA" onClose={() => setPassar(null)}>
         <span>Um consultor da zona pode ficar com este proprietário. Até ele aceitar vê só a zona, a tipologia e o valor. Depois recebe o nome e o contacto.</span>
-        <label className="radio"><input type="checkbox" checked={passar.ok} onChange={(e) => setPassar({ ok: e.target.checked })} />O proprietário autorizou que o contacto seja passado a um consultor da Rede OPERA.</label>
+        <label className="radio"><input type="checkbox" checked={passar.ok} onChange={(e) => setPassar({ ok: e.target.checked })} />O proprietário autorizou que o contacto seja passado a um consultor da OPERA.</label>
         <div className="actions"><button type="button" className="btn" onClick={() => setPassar(null)}>Voltar</button>
-          <button type="button" className="btn primary" disabled={busy || !passar.ok} onClick={() => run(() => referir(lead.id, true), "Passada à rede").then((r) => { if (r) { setPassar(null); load().catch(() => {}); ctx.onMatches?.(); } })}>Passar à rede</button></div></Modal>}
+          <button type="button" className="btn primary" disabled={busy || !passar.ok} onClick={() => run(() => referir(lead.id, true), "Passada à OPERA").then((r) => { if (r) { setPassar(null); load().catch(() => {}); ctx.onMatches?.(); } })}>Passar à OPERA</button></div></Modal>}
       {LADOS.some(([lado, , obj]) => !perfis[lado] && !tipos.includes(obj) && edit !== lado) && (
         <div className="chips">{LADOS.filter(([lado, , obj]) => !perfis[lado] && !tipos.includes(obj) && edit !== lado).map(([lado, titulo]) =>
           <button key={lado} type="button" className="chip" onClick={() => setEdit(lado)}>+ {titulo}</button>)}</div>

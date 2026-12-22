@@ -87,7 +87,7 @@ function DoCliente({ c, ctx, version }) {
     return () => { vivo = false; };
   }, [c.id, version, run]);
   const abrir = (id) => ctx.onOpenMatch(id, c.id);
-  const tabs = [["base", investidor ? "Nas leads dele" : "Na base"], ["rede", investidor ? "Oportunidades" : "Rede OPERA"], ["aceites", "Matches aceites"], ["carteira", investidor ? "O que procura" : "Imóveis ativos"], ...(investidor ? [] : [["falta", "Falta um dado"]])];
+  const tabs = [["base", investidor ? "Nas leads dele" : "Na base"], ["rede", investidor ? "Oportunidades" : "Com outros clientes"], ["aceites", "Matches aceites"], ["carteira", investidor ? "O que procura" : "Imóveis ativos"], ...(investidor ? [] : [["falta", "Falta um dado"]])];
   const cartao = (m) => (
     <MatchCard key={m.id} m={m} onOpen={abrir}>
       <Razoes m={m} />
@@ -106,7 +106,7 @@ function DoCliente({ c, ctx, version }) {
             : tab === "base" ? (d.base.length ? <ListaBase list={d.base}>{cartao}</ListaBase> : <div className="panel empty">Ainda não há matches na base deste cliente. O separador Falta um dado mostra o que perguntar.</div>)
               : tab === "aceites" ? (d.aceites.length ? <ListaAceites list={d.aceites} onOpen={abrir} /> : <div className="panel empty">Ainda não aceitou nenhum match.</div>)
                 : d.rede.length ? <div className="mlista">{d.rede.map(cartao)}</div>
-                  : <div className="panel empty">{d.estado.rede ? "Não há cartões da rede por responder." : "A Rede OPERA não está ligada para este cliente."}</div>}
+                  : <div className="panel empty">{d.estado.rede ? "Não há cartões por responder." : "Os matches com outros clientes não estão ligados para este cliente."}</div>}
     </>
   );
 }
