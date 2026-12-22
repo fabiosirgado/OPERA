@@ -40,6 +40,7 @@ begin
   perform pg_temp.ok(private.match_zonas_de('margem sul') @> '{almada,seixal}', 'margem sul abre em concelhos');
   perform pg_temp.ok(private.match_zonas_de('Vila Nova de Gaia') = '{vila_nova_de_gaia}', 'Gaia');
   perform pg_temp.ok(private.match_zonas_de('não falado') = '{}', 'sem zona');
+  perform pg_temp.ok(private.match_zonas_de('Santo António de Cavaleiros') = '{loures/santo_antonio_dos_cavaleiros}' and private.match_zonas_de('Monte Estoril') = '{cascais/monte_estoril}', 'localidades juntas depois das primeiras notas');
 
   -- Ligar clientes
   perform pg_temp.como('ua');
@@ -69,6 +70,10 @@ begin
   perform public.match_perfil_lead_guardar(pg_temp.i('rep_a'), 'procura', '{"zonas_texto":"Odivelas","quartos_min":9,"preco":310000}');
   perform pg_temp.falha(format('select public.match_perfis_lead(%L)', pg_temp.i('casa_b')), 'Sem acesso%', 'A não lê a ficha da lead do B');
   perform pg_temp.falha(format('select public.match_perfil_lead_guardar(%L, ''oferta'', ''{}'')', pg_temp.i('casa_b')), 'Sem permissão%', 'A não escreve na lead do B');
+  v := public.match_lista('base');
+  update public.match_perfis set preco = 900000 where lead_id = pg_temp.i('comp_a');
+  perform pg_temp.ok((select forca from public.matches where procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_a')) and ambito = 'base' and estado = 'sugerido') <> 'forte', 'casa muito abaixo do valor não é forte');
+  update public.match_perfis set preco = 310000 where lead_id = pg_temp.i('comp_a');
   v := public.match_lista('base');
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 ->> 'forca' = 'forte', 'um match forte na própria base (e Faro fica de fora)');
   perform pg_temp.ok(v -> 0 -> 'oferta' ->> 'nome' = 'Vendedora Secreta' and v -> 0 -> 'procura' ->> 'nome' = 'Comprador Interno', 'na própria base veem-se os nomes');

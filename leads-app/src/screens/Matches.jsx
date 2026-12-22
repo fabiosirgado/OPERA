@@ -99,14 +99,20 @@ function Referencias({ ctx, passadas, version, onChanged }) {
 
 function Base({ ctx, investidor, version, onChanged }) {
   const [list, setList] = useLista("base", version);
+  const [filtro, setFiltro] = useState(null);
   const toast = useToast();
   const feito = useCallback((r, sim) => { setList((l) => l.filter((x) => x.id !== r.id)); toast(sim ? "Match aceite. Está em Matches aceites." : "Match passado"); onChanged(); if (sim) ctx.onOpenMatch(r.id); }, [setList, toast, onChanged, ctx]);
   const { responder, passar, busy, extra } = useResponder(feito);
   if (!list) return <div className="empty">A carregar…</div>;
   if (!list.length) return <div className="panel empty">{investidor ? "Nenhuma das vossas leads encaixa ainda no que procuram. Aparecem aqui assim que a OPERA qualificar um proprietário na zona certa." : "Ainda não há matches na vossa base. Aparecem assim que uma lead tiver casa e outra procurar na mesma zona."}</div>;
+  const fortes = list.filter((m) => m.forca === "forte"), outros = list.filter((m) => m.forca !== "forte");
+  const ver = (filtro ?? (fortes.length ? "forte" : "provavel")) === "forte" ? fortes : outros;
   return (
     <>
-      <div className="mlista">{list.map((m) => (
+      <div className="pills">{[["forte", "Fortes", fortes], ["provavel", "Prováveis", outros]].map(([k, l, x]) =>
+        <button key={k} type="button" className={`pill ${ver === x ? "on" : ""}`} aria-pressed={ver === x} onClick={() => setFiltro(k)}>{l} · {x.length}</button>)}</div>
+      {!ver.length && <div className="panel empty">Nada por responder aqui.</div>}
+      <div className="mlista">{ver.map((m) => (
         <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
           <Razoes m={m} />
           <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => passar(m)}>Passar</button>
