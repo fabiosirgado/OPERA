@@ -262,36 +262,21 @@ export function renderMessages(p: MsgPayload) {
   return { subject, html, text, link };
 }
 
-// Avisos dos matches. Nunca levam nomes nem contactos de leads: o resto vê-se depois de entrar.
-type MatchPayload = { id: number; kind: "match"; attempts: number; titulo: string; texto: string; url: string | null; to: string[]; redirect_to: string | null };
-export function renderMatch(p: MatchPayload) {
-  const button = p.url
-    ? `<p style="margin:24px 0"><a href="${esc(p.url)}" style="background:#1d4ed8;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;display:inline-block">Ver no OPERA Leads</a></p>`
-    : "";
-  const html = `<!doctype html><html lang="pt"><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif">
-<div style="max-width:560px;margin:0 auto;padding:24px"><div style="background:#fff;border-radius:12px;padding:28px">
-<p style="margin:0 0 4px;font-size:13px;color:#64748b"><b style="color:#0f172a">OPERA</b> Leads · Matches</p>
-<h2 style="margin:0 0 12px;font-size:20px;color:#0f172a">${esc(p.titulo)}</h2>
-<p style="margin:0;color:#334155;white-space:pre-line">${esc(p.texto)}</p>${button}
-</div><p style="font-size:12px;color:#94a3b8;text-align:center">Recebe este email porque tem acesso ao OPERA Leads e não tem as notificações ligadas. Pode ligá-las na aplicação.</p></div></body></html>`;
-  return { subject: p.titulo, html, text: [p.titulo, "", p.texto, ...(p.url ? ["", `Ver no OPERA Leads: ${p.url}`] : [])].join("\n"), link: p.url };
-}
-
 const renderLead = (p: Payload) =>
   p.kind === "credito" ? renderCredito(p) : p.kind === "reuniao" || p.kind === "etapa" ? renderReuniao(p) : render(p);
 
-const replyTo = (p: Payload | MsgPayload | MatchPayload) =>
+const replyTo = (p: Payload | MsgPayload) =>
   (p.kind === "qualificada" || p.kind === "credito" || (p.kind === "mensagens" && p.side === "cliente")) && p.manager?.email ? p.manager.email : null;
 
-async function send(p: Payload | MsgPayload | MatchPayload) {
+async function send(p: Payload | MsgPayload) {
   const to = p.redirect_to ? [p.redirect_to] : p.to;
   if (!to.length) return { ok: false, error: "Sem destinatários.", to };
-  const mail = p.kind === "match" ? renderMatch(p) : p.kind === "mensagens" ? renderMessages(p) : renderLead(p);
+  const mail = p.kind === "mensagens" ? renderMessages(p) : renderLead(p);
   const rt = replyTo(p);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json",
-               "Idempotency-Key": `${p.kind === "match" ? "match" : p.kind === "mensagens" ? "conversa" : "aviso"}-${p.id}-${p.attempts}` },
+               "Idempotency-Key": `${p.kind === "mensagens" ? "conversa" : "aviso"}-${p.id}-${p.attempts}` },
     body: JSON.stringify({
       from: FROM, to, subject: p.redirect_to ? `Teste para ${p.to.join(", ") || "ninguém"}: ${mail.subject}` : mail.subject,
       html: mail.html, text: mail.text,
@@ -387,14 +372,11 @@ Deno.serve(async (req) => {
     const { data, error } = await db.rpc("leads_notifications_claim", { p_limit: 20 });
     const msgs = await db.rpc("leads_message_notifications_claim", { p_limit: 20 });
     if (error || msgs.error) return json({ error: "Não foi possível ler a fila." }, 500);
-    // Se a base de dados ainda não tiver os matches, os outros avisos saem na mesma.
-    const matches = await db.rpc("match_avisos_claim", { p_limit: 20 });
     const results = [];
-    for (const p of [...(data ?? []), ...(msgs.data ?? []), ...(matches.error ? [] : matches.data ?? [])] as (Payload | MsgPayload | MatchPayload)[]) {
+    for (const p of [...(data ?? []), ...(msgs.data ?? [])] as (Payload | MsgPayload)[]) {
       let r: { ok: boolean; error?: string; id?: string; to: string[] };
       try { r = await send(p); } catch (e) { r = { ok: false, error: e instanceof Error ? e.message.slice(0, 200) : "erro", to: p.to }; }
-      if (p.kind === "match") await db.rpc("match_avisos_done", { p_id: p.id, p_ok: r.ok, p_error: r.error ?? null });
-      else await db.rpc(p.kind === "mensagens" ? "leads_message_notification_done" : "leads_notification_done",
+      await db.rpc(p.kind === "mensagens" ? "leads_message_notification_done" : "leads_notification_done",
                    { p_id: p.id, p_ok: r.ok, p_error: r.error ?? null, p_provider_id: r.id ?? null, p_recipients: r.to });
       if (!r.ok) console.error(`leads-notify: ${p.kind === "mensagens" ? "aviso de conversa" : "aviso"} ${p.id}:`, r.error);
       results.push({ id: p.id, ok: r.ok });

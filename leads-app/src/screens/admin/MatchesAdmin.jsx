@@ -33,9 +33,16 @@ function Painel({ onOpenMatch }) {
     run(() => matchConfigGuardar({ ...d.config, rede_ligada: ligar }), ligar ? "Rede ligada" : "Rede desligada").then(load);
   };
   const lerNotas = () => run(async () => {
-    let lidas = 0, r;
-    do { r = await matchLerNotas(); lidas += r.lidas; setLer(lidas); } while (r.ha_mais);
-    toast(`${lidas} leads lidas${r.falhas ? `, ${r.falhas} falharam` : ""}`); await load();
+    let faltam = await matchLerNotas(), parado = 0;
+    if (!faltam) { toast("Não há notas novas para ler"); return; }
+    // A leitura corre no servidor: aqui só se acompanha. Sem progresso durante 2 minutos, deixa de esperar.
+    while (faltam > 0 && parado < 24) {
+      setLer(faltam);
+      await new Promise((r) => setTimeout(r, 5000));
+      const agora = await matchLerNotas(false);
+      parado = agora < faltam ? 0 : parado + 1; faltam = agora;
+    }
+    toast(faltam ? `Ficaram ${faltam} leads por ler. O servidor volta a tentar sozinho.` : "Notas lidas"); await load();
   }).then(() => setLer(null));
   return (
     <div className="madm">
@@ -61,8 +68,8 @@ function Painel({ onOpenMatch }) {
       <div className="panel mph"><div><h3>Preços</h3><p className="sub">Match para investidores: {euros(d.config.match_investidor_valor)} por mês, além do SA. Referência aceite por um consultor: {euros(d.config.referencia_valor)}. Valores sem IVA.</p></div>
         <button type="button" className="btn" onClick={() => setPrecos({ ...d.config })}>Mudar</button></div>
       {d.referencias_por_faturar.length > 0 && <div className="panel"><h3>Referências a faturar no período</h3>{d.referencias_por_faturar.map((r) => <div key={r.cliente} className="mcart"><b>{r.cliente}</b><span>{r.n} × referência · {euros(r.valor)}</span></div>)}</div>}
-      <div className="panel mph"><div><h3>Leads antigas</h3><p className="sub">A IA lê as notas das leads já qualificadas e preenche o que têm e o que procuram.</p></div>
-        <button type="button" className="btn" disabled={busy} onClick={lerNotas}>{ler != null ? `A ler… ${ler}` : "Ler as notas"}</button></div>
+      <div className="panel mph"><div><h3>Leitura das notas</h3><p className="sub">A IA lê sozinha as notas novas das leads qualificadas dos clientes com matches ligados. O botão lê já as que faltam.</p></div>
+        <button type="button" className="btn" disabled={busy} onClick={lerNotas}>{ler != null ? `A ler, faltam ${ler}` : "Ler as notas"}</button></div>
       {edit && <Modal title={edit.nome} onClose={() => setEdit(null)}><form className="mform" onSubmit={guardar}>
         <label className="radio"><input type="checkbox" checked={edit.ativo} onChange={(e) => setEdit({ ...edit, ativo: e.target.checked, rede: e.target.checked && edit.rede })} />Matches ligados</label>
         <label className="f">Tipo de cliente<select value={edit.tipo} onChange={set("tipo")}><option value="consultor">Consultor</option><option value="investidor">Investidor (SA + Match)</option></select></label>

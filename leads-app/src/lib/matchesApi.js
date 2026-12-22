@@ -1,6 +1,5 @@
 // Matches: tudo passa por funções no servidor, que decidem o que cada cliente pode ver.
-import { sb, SUPABASE_URL } from "../supabase.js";
-import { sessionEnded } from "./api.js";
+import { sb } from "../supabase.js";
 
 const rpc = async (name, args) => {
   const { data, error } = await sb.rpc(name, args);
@@ -36,15 +35,5 @@ export const referir = (lead, autorizado) => rpc("match_referir", { p_lead: lead
 export const referirRetirar = (lead) => rpc("match_referir_retirar", { p_lead: lead });
 export const referenciaResponder = (id, sim) => rpc("match_referencia_responder", { p_id: id, p_sim: sim });
 
-// Leitura das notas antigas pela IA (só admin): poucas leads de cada vez, o ecrã repete até acabar.
-export async function matchLerNotas() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) return sessionEnded();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/leads-cloudtalk`, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({ action: "match_notas" }),
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || "Não foi possível ler as notas.");
-  return body;
-}
+// Leitura das notas pela IA (só admin): arranca no servidor e devolve quantas leads faltam.
+export const matchLerNotas = (arrancar = true) => rpc("match_ler_notas", { p_arrancar: arrancar });

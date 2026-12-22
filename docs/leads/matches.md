@@ -10,8 +10,8 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 |---|---|
 | `supabase/migrations/20261222200000_leads_matches.sql` | Zonas, perfis, motor, respostas, conversa, avisos, medição e tarefas agendadas |
 | `supabase/migrations/20261222210000_leads_matches_investidor.sql` | Investidor SA + Match, amostra e referências |
-| `supabase/functions/leads-cloudtalk` | A leitura da chamada passa a devolver o imóvel e a procura; ação `match_notas` lê as notas antigas (só admin) |
-| `supabase/functions/leads-notify` | Envia os emails dos matches a quem não tem notificações ligadas |
+| `supabase/migrations/20261222220000_...` e `20261222230000_...` | Valores só para o admin; função própria e fila de leitura das notas |
+| `supabase/functions/leads-matches` | Emails dos matches e leitura das notas pela IA. As funções `leads-notify` e `leads-cloudtalk` não mudam |
 | `leads-app/src/screens/Matches.jsx` | Ecrã do cliente (consultor ou investidor) |
 | `leads-app/src/screens/MatchesEquipa.jsx` | Ecrã da equipa OPERA: o que falta perguntar |
 | `leads-app/src/screens/LeadMatchPanel.jsx` | Painéis na ficha da lead |
@@ -31,8 +31,8 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 
 ## Passagem à produção
 
-1. Aplicar as duas migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
-2. Publicar `leads-notify` e `leads-cloudtalk`, depois o site.
-3. No Dashboard Admin, separador Matches: ligar um cliente e carregar em "Ler as notas".
+1. Aplicar as quatro migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+2. Publicar a função nova `leads-matches`, depois o site.
+3. No Dashboard Admin, separador Matches: ligar um cliente; a leitura das notas começa sozinha (ou no botão).
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.
 5. Ligar a rede só com a comissão fechada e a autorização de cada cliente validada por um advogado.

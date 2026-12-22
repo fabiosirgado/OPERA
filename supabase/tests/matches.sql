@@ -152,6 +152,11 @@ begin
   perform pg_temp.como('ub');
   perform public.match_carteira_importar('[{"titulo":"T2 Loures","zonas_texto":"Loures","quartos_min":2,"preco":240000,"ligacao":"https://example.com/1"},{"titulo":"T1 Loures","zonas_texto":"Loures","quartos_min":1,"preco":200000},{"titulo":"x","zonas_texto":"Atlântida"},{"titulo":"y"}]');
   perform pg_temp.ok((select count(*) from public.match_perfis where client_id = pg_temp.i('B') and origem = 'carteira') = 3, 'importação guarda as linhas boas');
+  update public.match_perfis set estado = 'fechado' where client_id = pg_temp.i('B') and titulo = 'T1 Loures';
+  perform public.match_carteira_importar('[{"titulo":"T2 Loures","zonas_texto":"Loures","quartos_min":2,"preco":235000,"ligacao":"https://example.com/1"},{"titulo":"T1 Loures","zonas_texto":"Loures","quartos_min":1,"preco":200000}]');
+  perform pg_temp.ok((select count(*) from public.match_perfis where client_id = pg_temp.i('B') and origem = 'carteira') = 3
+    and (select preco from public.match_perfis where ligacao = 'https://example.com/1') = 235000
+    and (select estado from public.match_perfis where client_id = pg_temp.i('B') and titulo = 'T1 Loures') = 'fechado', 'importar outra vez atualiza, não duplica nem reabre os vendidos');
   perform pg_temp.como('ui');
   v := public.match_lista('rede');
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v::text !~ 'example.com|T2 Loures', 'limite de um cartão por dia, sem a ligação do anúncio');
@@ -196,13 +201,27 @@ begin
   perform pg_temp.como('ui');
   perform pg_temp.ok(public.match_lista('rede') = '[]' and public.match_lista('base') = '[]' and (public.match_estado() ->> 'amostra')::int >= 0, 'Match acabado: volta à amostra');
   perform pg_temp.ok(not exists (select 1 from public.matches where direto and estado = 'sugerido' and client_procura = pg_temp.i('I')), 'e sai dos cartões dos consultores');
+
+  -- Leitura das notas: só leads com nota nova, sem repetir, e desiste ao fim de 3 falhas
+  perform pg_temp.como('ua');
+  perform pg_temp.falha('select public.match_ler_notas()', 'Só um administrador%', 'o cliente não arranca a leitura');
+  perform pg_temp.como('op');
+  insert into public.lead_events (lead_id, type, title, body, created_at) values (pg_temp.i('casa_a'), 'note', 'Nota', 'T3 na Ramada por 300 mil', now() - interval '1 minute');
+  perform pg_temp.ok(exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'nota nova entra na fila da leitura');
+  v := public.match_ia_claim(25);
+  perform pg_temp.ok(exists (select 1 from jsonb_array_elements(v) x where x ->> 'id' = pg_temp.i('casa_a')::text and x ->> 'notas' like '%Ramada%'), 'a função recebe as notas');
+  perform pg_temp.ok(not exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'e a mesma lead não é lida duas vezes');
+  perform public.match_ia_falhou(pg_temp.i('casa_a')); perform public.match_ia_falhou(pg_temp.i('casa_a'));
+  perform pg_temp.ok(exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'se falhar, volta à fila');
+  perform public.match_ia_falhou(pg_temp.i('casa_a'));
+  perform pg_temp.ok(not exists (select 1 from private.match_ia_pendentes() p where p.id = pg_temp.i('casa_a')), 'à terceira falha desiste');
 end $$;
 
 -- Acesso direto às tabelas, com o papel real da aplicação
 select pg_temp.como('ua');
 set local role authenticated;
 do $$ declare t text; begin
-  foreach t in array array['match_perfis', 'matches', 'match_eventos', 'match_mensagens', 'match_contactos', 'match_avisos', 'match_clientes', 'match_config', 'match_leituras', 'match_referencias', 'match_referencia_recusas'] loop
+  foreach t in array array['match_perfis', 'matches', 'match_eventos', 'match_mensagens', 'match_contactos', 'match_avisos', 'match_clientes', 'match_config', 'match_leituras', 'match_referencias', 'match_referencia_recusas', 'match_ia_lidas'] loop
     begin execute format('select 1 from public.%I limit 1', t); raise exception 'FALHOU: % lê-se diretamente', t; exception when insufficient_privilege then null; end;
   end loop;
   begin perform public.match_ia_guardar(gen_random_uuid(), '{}'); raise exception 'FALHOU: função interna aberta'; exception when insufficient_privilege then null; end;
