@@ -4,6 +4,7 @@ import App from "./App.jsx";
 import { registerServiceWorker } from "./lib/push.js";
 import "./prototipo.css";
 import "./styles.css";
+import "./matches.css";
 
 registerServiceWorker();
 

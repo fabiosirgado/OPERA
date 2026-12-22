@@ -9,6 +9,7 @@ import {
 } from "../lib/format.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { ClientTag, Icon, LabelTags, TaskTag } from "../ui/bits.jsx";
+import LeadMatchPanel from "./LeadMatchPanel.jsx";
 import { DesqPanel, MeetingPanel, OutcomePanel, SaMeetingPanel, SettingQualPanel } from "./SettingLeadPanels.jsx";
 
 const EVENT_ICON = {
@@ -354,6 +355,7 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
             ))}
           </div>
           )}
+          {!setting && !lead.anonymized && !ctx.setting.isInternal(lead.client_id) && <LeadMatchPanel lead={lead} ctx={ctx} />}
           <div className="panel"><h3>Responsável no cliente</h3>
             <label className="f" style={{ marginTop: 10 }}><span className="vh">Responsável</span>
               <select value={lead.owner_user_id || ""} disabled={busy} onChange={(e) => save({ owner_user_id: e.target.value || null })}>
