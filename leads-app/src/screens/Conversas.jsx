@@ -4,6 +4,9 @@ import {
   sendMessage, uploadVoice, voiceUrl,
 } from "../lib/leadsApi.js";
 import { fmtWhen, initials } from "../lib/format.js";
+import { matchConversasEquipa, matchVer } from "../lib/matchesApi.js";
+import { tituloDe } from "../lib/matches.js";
+import { ConversaMatch, Fases } from "../ui/matchBits.jsx";
 import { useAction, useToast } from "../ui/feedback.jsx";
 
 const MAX = 4000;
@@ -14,6 +17,9 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 // (no telemóvel, a lista ou a conversa); o cliente vê só a sua conversa com a OPERA.
 export default function Conversas({ ctx, list, selected, onSelect, chatVersion, onRead }) {
   const { opera, myClient } = ctx;
+  // Conversas entre consultores com match: a equipa lê, não escreve.
+  const [entre, setEntre] = useState([]);
+  useEffect(() => { if (opera) matchConversasEquipa().then(setEntre).catch(() => {}); }, [opera, chatVersion, selected]);
   if (!opera) {
     return (
       <>
@@ -23,12 +29,13 @@ export default function Conversas({ ctx, list, selected, onSelect, chatVersion, 
       </>
     );
   }
-  const current = list.find((c) => c.client_id === selected) || null;
+  const matchId = String(selected || "").startsWith("match:") ? selected.slice(6) : null;
+  const current = matchId ? null : list.find((c) => c.client_id === selected) || null;
   return (
     <>
       <div className="top"><div><h1>Conversas</h1>
         <div className="sub">Uma conversa com cada cliente. O cliente recebe um email se não ler em 15 minutos.</div></div></div>
-      <div className={`chat ${current ? "has-sel" : ""}`}>
+      <div className={`chat ${current || matchId ? "has-sel" : ""}`}>
         <div className="chatList" role="list" aria-label="Clientes">
           {!list.length && <div className="empty">Ainda não há clientes ativos.</div>}
           {list.map((c) => (
@@ -45,8 +52,12 @@ export default function Conversas({ ctx, list, selected, onSelect, chatVersion, 
               </span>
             </button>
           ))}
+          {entre.length > 0 && <h4 className="mentre">Entre consultores</h4>}
+          {entre.map((m) => (
+            <button key={m.id} type="button" className={m.id === matchId ? "on" : ""} aria-current={m.id === matchId ? "true" : undefined} onClick={() => onSelect(`match:${m.id}`)}>
+              <span className="cl"><b>{m.cliente_oferta} e {m.cliente_procura}</b><small>{m.texto}</small></span><span className="cr"><small>{fmtWhen(m.ultima_em)}</small></span></button>))}
         </div>
-        {current ? (
+        {matchId ? <EntreConsultores key={matchId} id={matchId} info={entre.find((m) => m.id === matchId)} ctx={ctx} onBack={() => onSelect(null)} /> : current ? (
           <Thread key={current.client_id} ctx={ctx} clientId={current.client_id} title={current.client_name}
             chatVersion={chatVersion} onRead={onRead} onBack={() => onSelect(null)} />
         ) : (
@@ -54,6 +65,21 @@ export default function Conversas({ ctx, list, selected, onSelect, chatVersion, 
         )}
       </div>
     </>
+  );
+}
+
+function EntreConsultores({ id, info, ctx, onBack }) {
+  const [m, setM] = useState(null);
+  const [run] = useAction();
+  const cliente = info?.cliente_id;
+  useEffect(() => { if (cliente) run(() => matchVer(id, cliente).then(setM)); }, [id, cliente, run]);
+  return (
+    <section className="thread mth" aria-label="Conversa entre consultores">
+      <header className="th"><button type="button" className="btn sm back" onClick={onBack}>Voltar</button><b>{info ? `${info.cliente_oferta} e ${info.cliente_procura}` : "Conversa entre consultores"}</b></header>
+      {!info ? <div className="empty">Ainda não escreveram nesta conversa.</div> : !m ? <div className="empty">A carregar…</div> : <>
+        <div className="mfase"><div><b>{tituloDe(m.oferta)}</b><button type="button" className="link" onClick={() => ctx.onOpenMatch(m.id, cliente)}>Abrir o match</button></div><Fases m={m} /></div>
+        <ConversaMatch m={m} clientId={cliente} opera inteira onOpenLead={ctx.onOpenLead} /></>}
+    </section>
   );
 }
 

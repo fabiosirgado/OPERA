@@ -216,7 +216,7 @@ export default function Shell({ access }) {
     onRefsChanged: () => { loadRefs(); bump(); },
     onOpenLead: (id) => setModal({ kind: "lead", id }),
     onOpenMatch: (id, client = null) => setModal({ kind: "match", id, client }),
-    onFalar: (id) => { setModal(null); setConversaSel(id); go("conversa"); },
+    onFalar: (id) => { setModal(null); setConversaSel(id); if (opera) { setChatClient(`match:${id}`); go("conversas"); } else go("conversa"); },
     onMatches, matchInfo,
     onGo: (v) => go(v),
     onNewLead: () => setModal({ kind: "newLead" }),
@@ -243,7 +243,7 @@ export default function Shell({ access }) {
     const match = params.get("match");
     const cliente = params.get("cliente");
     const uuid = (x) => /^[0-9a-f-]{36}$/i.test(x || "");
-    if (uuid(match) && (!opera || uuid(cliente))) { go("matches"); setModal({ kind: "match", id: match, client: opera ? cliente : null }); return; }
+    if (uuid(match) && (!opera || uuid(cliente))) { go("matches"); setModal({ kind: "match", id: match, client: opera ? cliente : null, deAviso: true }); return; }
     if (params.get("matches")) { go("matches"); return; }
     if (id && /^[0-9a-f-]{36}$/i.test(id)) setModal({ kind: "lead", id });
     else if (chat && /^[0-9a-f-]{36}$/i.test(chat)) openChat(chat);
@@ -334,7 +334,7 @@ export default function Shell({ access }) {
       <NewLeadAlerts alerts={alerts} onClose={closeAlert}
         onOpen={(id) => { setAlerts((a) => a.filter((x) => x.id !== id && x.lead !== id)); setModal({ kind: "lead", id }); }} />
       {modal?.kind === "lead" && <LeadModal key={modal.id} id={modal.id} ctx={ctx} onClose={closeModal} />}
-      {modal?.kind === "match" && <MatchModal key={modal.id} id={modal.id} clientId={modal.client} opera={opera} onClose={closeModal} onOpenLead={ctx.onOpenLead} onChanged={onMatches} />}
+      {modal?.kind === "match" && <MatchModal key={modal.id} id={modal.id} clientId={modal.client} opera={opera} onClose={closeModal} onOpenLead={ctx.onOpenLead} onChanged={onMatches} onFalar={ctx.onFalar} deAviso={modal.deAviso} />}
       {modal?.kind === "newLead" && <NewLeadModal ctx={ctx} onClose={closeModal} />}
       {modal?.kind === "newStage" && <StageModal ctx={refCtx} onClose={closeModal} />}
       {modal?.kind === "labels" && (

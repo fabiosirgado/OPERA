@@ -53,7 +53,7 @@ function VerComo({ c, ctx, version, onSair }) {
           <button type="button" className="btn sm primary" onClick={onSair}>Voltar à vista da equipa</button></span></div>
       {!estado || !pronto ? <div className="empty">A carregar…</div> : <div className={telemovel ? "mtele" : "mpcv"}>{pagina === "matches" ? <Matches key={telemovel} ctx={dele} estado={estado} version={version} onChanged={() => {}} /> : <ConversasMatch ctx={dele} version={version} selected={conversa} onSelect={setConversa} />}
         <NavTelemovel semMenu view={pagina} onGo={(k) => { if (k === "pipeline") toast("As leads do cliente vês na vista da equipa."); else { setConversa(null); setPagina(k); } }} /></div>}
-      {match && <MatchModal key={match} id={match} clientId={c.id} opera={false} onClose={() => setMatch(null)} onOpenLead={dele.onOpenLead} />}
+      {match && <MatchModal key={match} id={match} clientId={c.id} opera={false} onClose={() => setMatch(null)} onOpenLead={dele.onOpenLead} onFalar={dele.onFalar} />}
     </>
   );
 }

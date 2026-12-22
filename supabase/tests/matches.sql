@@ -164,11 +164,13 @@ begin
   perform public.match_marcar(m2, 'visita'); perform public.match_marcar(m2, 'negocio', 300000);
   perform pg_temp.ok((select count(*) from public.matches where estado = 'sugerido' and oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a'))) = 0, 'casa vendida sai dos outros matches');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'o cliente não vê o painel');
+  perform pg_temp.falha('select public.match_conversas_equipa()', 'Só para a equipa%', 'o cliente não vê as conversas dos outros');
   perform pg_temp.falha('select public.match_painel_rede()', 'Só um administrador%', 'o cliente não vê o funil da rede');
   perform pg_temp.falha('select public.match_equipa()', 'Só para a equipa%', 'o cliente não vê a lista de clientes');
   perform pg_temp.como('gl');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'um gestor de leads também não vê os valores');
   perform pg_temp.como('op');
+  perform pg_temp.ok(jsonb_array_length(public.match_conversas_equipa()) >= 1, 'a equipa vê as conversas entre consultores');
   v := public.match_painel_rede();
   perform pg_temp.ok((v -> 'funil' ->> 'aceites')::int >= 1 and (v -> 'funil' ->> 'sugestoes')::int >= (v -> 'funil' ->> 'resposta')::int and (v -> 'funil' ->> 'resposta')::int >= (v -> 'funil' ->> 'sim')::int
      and (v -> 'funil' ->> 'sim')::int >= (v -> 'funil' ->> 'aceites')::int and jsonb_array_length(v -> 'ultimos') >= 1, 'funil da rede: cada passo cabe no anterior');
