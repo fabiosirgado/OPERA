@@ -92,6 +92,7 @@ begin
   perform pg_temp.falha(format('select public.match_lista(''base'', %L)', pg_temp.i('A')), 'Sem acesso%', 'B não pede a lista do A');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m), 'Este match%', 'B não responde a um match do A');
   perform pg_temp.ok(public.match_lista('rede') = '[]', 'rede desligada: não aparece nada');
+  update public.match_clientes set regras_aceites_em = now() where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
   select id into m2 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a')) and procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_b'));
   perform pg_temp.falha(format('select public.match_ver(%L)', m2), 'Este match%', 'rede desligada: nem pelo endereço se abre');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), '%não está ligada%', 'rede desligada: não se responde');
@@ -108,8 +109,19 @@ begin
   perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"completo"}');
   perform pg_temp.ok((select mensalidade from public.match_clientes where client_id = pg_temp.i('I')) = 500, 'o Match do investidor fica a 500 € por mês');
 
-  -- Ligar a rede
+  -- Ligar a rede: convidados, só entram depois de aceitarem as regras
+  update public.match_clientes set regras_aceites_em = null where client_id in (pg_temp.i('A'), pg_temp.i('B')); perform private.match_recalcular(null);
+  perform pg_temp.como('ub'); perform pg_temp.falha('select public.match_rede_entrar()', '%ainda não está ligada%', 'rede desligada: não há regras para aceitar');
   perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72);
+  perform pg_temp.como('ub');
+  perform pg_temp.ok((public.match_estado() ->> 'rede_convite')::boolean and not (public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]', 'convidado: vê as regras e nenhum cartão');
+  perform public.match_rede_entrar();
+  perform pg_temp.ok((public.match_estado() ->> 'rede')::boolean and public.match_lista('rede') = '[]', 'B entrou, mas não vê nada de quem ainda não aceitou');
+  perform pg_temp.como('ua2'); perform pg_temp.falha('select public.match_rede_entrar()', 'Só o administrador%', 'um utilizador normal não aceita as regras');
+  perform pg_temp.como('ua'); perform public.match_rede_entrar();
+  perform pg_temp.como('ui'); perform public.match_rede_entrar();
+  select id into m2 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a')) and procura_id = (select id from public.match_perfis where lead_id = pg_temp.i('comp_b'));
+  perform pg_temp.como('op');
   perform pg_temp.falha(format('select public.match_responder(%L, true)', m2), 'Só o cliente%', 'a OPERA não aceita pelo cliente');
   perform pg_temp.como('ub');
   v := public.match_lista('rede');
@@ -145,13 +157,21 @@ begin
 
   -- Medição
   perform pg_temp.como('ub');
+  v := public.match_conversas();
+  perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 -> 'ultima' ->> 'texto' = 'Olá, podemos marcar visita?' and v::text !~* 'Vendedora|910000001', 'conversas de match com a última mensagem, sem dados da lead do outro');
+  v := public.match_marcar(m2, 'marcada');
+  perform pg_temp.ok(v ->> 'visita_marcada_em' is not null and v -> 'visita' = 'null'::jsonb and v -> 'contacto_em' <> 'null'::jsonb, 'visita marcada não conta como visita feita');
   perform public.match_marcar(m2, 'visita'); perform public.match_marcar(m2, 'negocio', 300000);
   perform pg_temp.ok((select count(*) from public.matches where estado = 'sugerido' and oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a'))) = 0, 'casa vendida sai dos outros matches');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'o cliente não vê o painel');
+  perform pg_temp.falha('select public.match_painel_rede()', 'Só um administrador%', 'o cliente não vê o funil da rede');
   perform pg_temp.falha('select public.match_equipa()', 'Só para a equipa%', 'o cliente não vê a lista de clientes');
   perform pg_temp.como('gl');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'um gestor de leads também não vê os valores');
   perform pg_temp.como('op');
+  v := public.match_painel_rede();
+  perform pg_temp.ok((v -> 'funil' ->> 'aceites')::int >= 1 and (v -> 'funil' ->> 'sugestoes')::int >= (v -> 'funil' ->> 'resposta')::int and (v -> 'funil' ->> 'resposta')::int >= (v -> 'funil' ->> 'sim')::int
+     and (v -> 'funil' ->> 'sim')::int >= (v -> 'funil' ->> 'aceites')::int and jsonb_array_length(v -> 'ultimos') >= 1, 'funil da rede: cada passo cabe no anterior');
   perform pg_temp.ok((select (x ->> 'aceites')::int >= 1 and not (x ->> 'em_revisao')::boolean from jsonb_array_elements(public.match_equipa()) x where x ->> 'id' = pg_temp.i('B')::text), 'a equipa vê cada cliente em números');
   v := public.match_painel();
   perform pg_temp.ok((v -> 'funil' -> 'rede' ->> 'aceite')::int >= 1 and (v -> 'funil' -> 'rede' ->> 'negocio')::int >= 1 and (v ->> 'valor')::numeric >= 300000, 'o painel conta o match, o negócio e o valor');

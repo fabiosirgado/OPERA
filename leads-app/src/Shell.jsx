@@ -10,6 +10,7 @@ import VersaoNova from "./ui/VersaoNova.jsx";
 import { forgetDevice } from "./lib/push.js";
 import { matchEstado } from "./lib/matchesApi.js";
 import { MatchModal } from "./ui/matchBits.jsx";
+import { NavTelemovel } from "./ui/NavTelemovel.jsx";
 import Pipeline from "./screens/Pipeline.jsx";
 import Hoje from "./screens/Hoje.jsx";
 import LeadModal from "./screens/LeadModal.jsx";
@@ -24,6 +25,7 @@ const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
 const Entradas = lazy(() => import("./screens/Entradas.jsx"));
 const Conversas = lazy(() => import("./screens/Conversas.jsx"));
 const Matches = lazy(() => import("./screens/Matches.jsx"));
+const ConversasMatch = lazy(() => import("./screens/ConversasMatch.jsx"));
 const MatchesEquipa = lazy(() => import("./screens/MatchesEquipa.jsx"));
 const Fila = lazy(() => import("./screens/Fila.jsx"));
 const WhatsApp = lazy(() => import("./screens/WhatsApp.jsx"));
@@ -57,11 +59,13 @@ export default function Shell({ access }) {
     const t = setInterval(() => { if (document.visibilityState === "visible") loadMatches(); }, 60_000);
     return () => clearInterval(t);
   }, [loadMatches]);
-  const matchNovos = (matchInfo?.novos || 0) + (matchInfo?.por_ler || 0) + (matchInfo?.referencias || 0);
+  const matchNovos = (matchInfo?.novos || 0) + (matchInfo?.referencias || 0);
+  // Cliente com matches: as conversas juntam a OPERA, os outros consultores e as sugestões.
+  const conversasMatch = !opera && Boolean(matchInfo?.ativo);
   const comMatches = matchInfo?.ativo ? [["matches", "Matches"]] : [];
   const items = opera
     ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ...comMatches, ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
-    : [["pipeline", "As vossas leads"], ...comMatches, ["conversa", "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
+    : [["pipeline", "As vossas leads"], ...comMatches, ["conversa", conversasMatch ? "Conversas" : "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
   const [view, setView] = useState(() => ((opera && read(VIEW_KEY) === "admin") || items.some(([k]) => k === read(VIEW_KEY)) ? read(VIEW_KEY) : items[0][0]));
   const go = (v) => { setView(v); write(VIEW_KEY, v); };
   // Sem acesso ao Dashboard Admin (ou retirado): volta ao primeiro ecrã.
@@ -79,6 +83,8 @@ export default function Shell({ access }) {
   const [filterClient, setFilterClientState] = useState(() => (opera ? read(CLIENT_KEY) || null : null));
   const [version, setVersion] = useState(0);
   const [modal, setModal] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [conversaSel, setConversaSel] = useState(null);
   const [dueToday, setDueToday] = useState(0);
   const [newCount, setNewCount] = useState(0);
   const [alerts, setAlerts] = useState([]);
@@ -175,8 +181,8 @@ export default function Shell({ access }) {
   const loadChats = useCallback(() => { conversations().then(setChats).catch(() => {}); }, []);
   useEffect(() => { loadChats(); }, [loadChats, chatVersion]);
   const unreadBy = Object.fromEntries(chats.map((c) => [c.client_id, c.unread]));
-  const unread = chats.reduce((n, c) => n + (c.unread || 0), 0);
-  const openChat = (id) => { setChatClient(id); go(opera ? "conversas" : "conversa"); };
+  const unread = chats.reduce((n, c) => n + (c.unread || 0), 0) + (conversasMatch ? matchInfo.por_ler || 0 : 0);
+  const openChat = (id) => { setChatClient(id); setConversaSel("opera"); go(opera ? "conversas" : "conversa"); };
 
   // Número no menu "Pipeline geral": leads novas em que ainda ninguém pegou.
   useEffect(() => {
@@ -204,12 +210,13 @@ export default function Shell({ access }) {
 
   const setting = useMemo(() => makeSetting(stages, clientCfg, clients), [stages, clientCfg, clients]);
   const ctx = useMemo(() => ({
-    me: profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setFilterClient, setting,
+    me: profile.id, nome: profile.full_name || myClient?.contact || myClient?.name || "", opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setFilterClient, setting,
     defaultClient: filterClient,
     onChanged: () => { bump(); },
     onRefsChanged: () => { loadRefs(); bump(); },
     onOpenLead: (id) => setModal({ kind: "lead", id }),
     onOpenMatch: (id, client = null) => setModal({ kind: "match", id, client }),
+    onFalar: (id) => { setModal(null); setConversaSel(id); go("conversa"); },
     onMatches, matchInfo,
     onGo: (v) => go(v),
     onNewLead: () => setModal({ kind: "newLead" }),
@@ -259,14 +266,14 @@ export default function Shell({ access }) {
   const refCtx = { ...ctx, onChanged: ctx.onRefsChanged };
 
   return (
-    <div className="app">
+    <div className={`app ${conversasMatch ? "comnav" : ""} ${menu ? "menu" : ""}`}>
       <VersaoNova />
       <nav className="side" aria-label="Menu principal">
         <div className="brand"><b>OPERA</b><span>Leads</span></div>
         <GlobalSearch opera={opera} onOpen={ctx.onOpenLead} stageLabel={setting.labelByClientName} />
         <div className="nav">
           {items.map(([k, label]) => (
-            <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => go(k)}>
+            <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => { go(k); setMenu(false); }}>
               {label}{k === "hoje" && dueToday > 0 && <span className="badge">{dueToday}</span>}
               {k === "pipeline" && newCount > 0 && <span className="badge new" title="Leads novas por pegar">{newCount}</span>}
               {k === "matches" && !opera && matchNovos > 0 && <span className="badge new" title="Matches por ver">{matchNovos}</span>}
@@ -308,7 +315,8 @@ export default function Shell({ access }) {
         {stages.length > 0 && view === "io" && <ImportExport ctx={ctx} />}
         {view === "matches" && matchInfo?.ativo && (opera ? <MatchesEquipa ctx={ctx} version={matchVersion} />
           : <Matches ctx={ctx} estado={matchInfo} version={matchVersion} onChanged={onMatches} />)}
-        {(view === "conversas" || view === "conversa") && (
+        {view === "conversa" && conversasMatch ? <ConversasMatch ctx={ctx} geral={chats[0]} chatVersion={chatVersion} version={matchVersion} selected={conversaSel} onSelect={setConversaSel} onRead={loadChats} onChanged={onMatches} />
+          : (view === "conversas" || view === "conversa") && (
           <Conversas ctx={ctx} list={chats} selected={chatClient} onSelect={setChatClient} chatVersion={chatVersion} onRead={loadChats} />
         )}
         {view === "dash" && !(clienteSetting && !opera) && <Dashboard ctx={ctx} isAdmin={role === "admin"} opera={opera} />}
@@ -322,6 +330,7 @@ export default function Shell({ access }) {
         </Suspense>
       </main>
 
+      {conversasMatch && <NavTelemovel view={menu ? "menu" : view} novos={{ matches: matchNovos, conversa: unread }} onGo={(k) => { if (k === "menu") setMenu(!menu); else { setMenu(false); if (k === "conversa") setConversaSel(null); go(k); } window.scrollTo(0, 0); }} />}
       <NewLeadAlerts alerts={alerts} onClose={closeAlert}
         onOpen={(id) => { setAlerts((a) => a.filter((x) => x.id !== id && x.lead !== id)); setModal({ kind: "lead", id }); }} />
       {modal?.kind === "lead" && <LeadModal key={modal.id} id={modal.id} ctx={ctx} onClose={closeModal} />}

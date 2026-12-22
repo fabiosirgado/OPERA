@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { definirSoVer, matchEmFalta, matchEquipa, matchEstado, matchLista } from "../lib/matchesApi.js";
 import { ClientTag } from "../ui/bits.jsx";
 import { useAction, useToast } from "../ui/feedback.jsx";
+import { NavTelemovel } from "../ui/NavTelemovel.jsx";
+import ConversasMatch from "./ConversasMatch.jsx";
 import { MatchCard, MatchModal, Razoes } from "../ui/matchBits.jsx";
 import Matches, { Carteira, ListaAceites, ListaBase } from "./Matches.jsx";
 
@@ -36,18 +38,21 @@ function VerComo({ c, ctx, version, onSair }) {
   const [pronto, setPronto] = useState(false);
   const [telemovel, setTelemovel] = useState(true);
   const [match, setMatch] = useState(null);
+  const [pagina, setPagina] = useState("matches");
+  const [conversa, setConversa] = useState(null);
   const [run] = useAction();
   useEffect(() => { definirSoVer(true); setPronto(true); return () => definirSoVer(false); }, []);
   useEffect(() => { run(() => matchEstado(c.id).then(setEstado)); }, [c.id, version, run]);
   const toast = useToast();
   // A ficha da lead é a da equipa e grava a sério, por isso daqui não se abre.
-  const dele = useMemo(() => ({ ...ctx, opera: false, verComo: c.id, onOpenMatch: setMatch, onOpenLead: () => toast("Para o cliente abre-se aqui a ficha da lead. Vê-a na vista da equipa."), onGo: () => {} }), [ctx, c.id, toast]);
+  const dele = useMemo(() => ({ ...ctx, opera: false, verComo: c.id, nome: c.nome, telemovel: telemovel || undefined, onFalar: (id) => { setMatch(null); setPagina("conversa"); setConversa(id); }, onOpenMatch: setMatch, onOpenLead: () => toast("Para o cliente abre-se aqui a ficha da lead. Vê-a na vista da equipa."), onGo: () => {} }), [ctx, c.id, c.nome, telemovel, toast]);
   return (
     <>
       <div className="banner orange mver"><span><b>A ver como {c.nome}.</b> {c.em_revisao ? "Ele ainda não vê isto: é o que vai ver quando o ligares. " : ""}Podes carregar em tudo, nada fica gravado.</span>
         <span className="row"><button type="button" className="btn sm mlarg" onClick={() => setTelemovel(!telemovel)}>{telemovel ? "Ver em computador" : "Ver em telemóvel"}</button>
           <button type="button" className="btn sm primary" onClick={onSair}>Voltar à vista da equipa</button></span></div>
-      {!estado || !pronto ? <div className="empty">A carregar…</div> : <div className={telemovel ? "mtele" : "mpc"}><Matches ctx={dele} estado={estado} version={version} onChanged={() => {}} /></div>}
+      {!estado || !pronto ? <div className="empty">A carregar…</div> : <div className={telemovel ? "mtele" : "mpcv"}>{pagina === "matches" ? <Matches key={telemovel} ctx={dele} estado={estado} version={version} onChanged={() => {}} /> : <ConversasMatch ctx={dele} version={version} selected={conversa} onSelect={setConversa} />}
+        <NavTelemovel semMenu view={pagina} onGo={(k) => { if (k === "pipeline") toast("As leads do cliente vês na vista da equipa."); else { setConversa(null); setPagina(k); } }} /></div>}
       {match && <MatchModal key={match} id={match} clientId={c.id} opera={false} onClose={() => setMatch(null)} onOpenLead={dele.onOpenLead} />}
     </>
   );

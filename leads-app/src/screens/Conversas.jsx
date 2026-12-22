@@ -57,7 +57,7 @@ export default function Conversas({ ctx, list, selected, onSelect, chatVersion, 
   );
 }
 
-function Thread({ ctx, clientId, title, chatVersion, onRead, onBack }) {
+export function Thread({ ctx, clientId, title, chatVersion, onRead, onBack }) {
   const { me, opera, stages } = ctx;
   const [msgs, setMsgs] = useState(null);
   const [more, setMore] = useState(false);
@@ -152,7 +152,7 @@ function Thread({ ctx, clientId, title, chatVersion, onRead, onBack }) {
 
   return (
     <section className="thread" aria-label={title ? `Conversa com ${title}` : "Conversa com a OPERA"}>
-      {opera && (
+      {(opera || onBack) && (
         <header className="th">
           {onBack && <button type="button" className="btn sm back" onClick={onBack}>Voltar</button>}
           <b>{title}</b>

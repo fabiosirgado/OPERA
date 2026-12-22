@@ -32,8 +32,15 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 
 ## Passagem à produção
 
-1. Aplicar as oito migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+1. Aplicar as nove migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
 2. Publicar a função nova `leads-matches`, depois o site.
 3. No Dashboard Admin, separador Matches: ligar um cliente; a leitura das notas começa sozinha (ou no botão).
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.
 5. Ligar a rede só com a comissão fechada e a autorização de cada cliente validada por um advogado.
+
+## Ecrãs do cliente
+
+- **Entrar na rede:** a OPERA convida (caixa em Dashboard Admin) e o administrador do cliente aceita as regras na aplicação (`match_rede_entrar`). Só depois vê cartões e só depois os outros veem os dele. Fica registado quem aceitou e quando.
+- **Marquei visita e Já falei com os dois** aceitam o match da própria base e registam o passo. Visita marcada não conta como visita feita.
+- **Conversas:** com os matches ligados, o cliente tem num só ecrã as sugestões, os consultores com quem fez match e a equipa OPERA.
+- **Barra de baixo no telemóvel:** só aparece aos clientes com os matches ligados.
