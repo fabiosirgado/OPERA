@@ -4,6 +4,10 @@
 .mlista.curta{margin-top:10px}
 .mcasa{margin-top:22px}.mch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:10px}.mch h3{margin:0}.mch span{color:var(--mute);font-size:14px}.mch b{font-size:13px;margin-left:auto}
 .mmais{margin-top:12px}
+.mver{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.mtele,.mpc{display:flex;flex-direction:column;gap:18px}
+@media (min-width:761px){.mtele{width:100%;max-width:430px;margin:0 auto;padding:22px 16px;border:8px solid var(--navy);border-radius:34px;background:var(--bg)}.mtele .mrede{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.mlarg{display:none}}
 .mcli{text-align:left;cursor:pointer}.mcli:hover{border-color:var(--blue)}
 .mnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mnums>span{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--mute)}
 .mnums b{font-size:24px;color:var(--text)}.mnums b.f{color:#166534}
