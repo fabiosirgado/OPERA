@@ -57,8 +57,19 @@ export const TEMPLATE = `
       ${ctile("em_atraso", "Pagamentos vencidos", "resumo", "em_atraso", "eur", `${t("resumo", "n_em_atraso", "int")} prestações por confirmar`, ' data-max="0"')}
       ${tile("Ocupação OPERA SA", "capacidade", "ocupacao_sa", "pct", `${t("capacidade", "slots_usados", "int")} de ${t("capacidade", "slots_disponiveis", "int")} slots`, ' data-max="0.85"')}
       <div class="op-tile"><div class="lbl">Time to Lead · semana atual</div><div class="val" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</div><div class="sub"><span data-source="ttl_semanal" data-field="pct_ttl_15" data-row="7" data-fmt="pct">—</span> contactadas em 15 min</div></div>
-      ${tile("Nota de recomendação · trimestre", "nps", "media_tri", "dec", `${t("nps", "respostas_tri", "int")} de ${t("nps", "enviados_tri", "int")} clientes responderam · meta 8`, ' data-min="8"')}
-      ${tile("Nota de recomendação · mês", "nps", "media_mes", "dec", `${t("nps", "ciclo_mes", "mes")} · ${t("nps", "respostas_mes", "int")} de ${t("nps", "enviados_mes", "int")} clientes responderam · meta 8`, ' data-min="8"')}
+    </div>
+    <div class="op-card" style="margin-bottom:16px">
+      <h2>Nota de recomendação</h2>
+      <p class="note">De 0 a 10, pedida a cada cliente no email de resumo mensal. Meta: média de 8 e 80% de respostas.</p>
+      <div class="op-tiles">
+        ${tile("Média · trimestre", "nps", "media_tri", "dec", `${t("nps", "respostas_tri", "int")} de ${t("nps", "enviados_tri", "int")} clientes responderam`, ' data-min="8"')}
+        ${tile("Média · mês", "nps", "media_mes", "dec", `${t("nps", "ciclo_mes", "mes")} · ${t("nps", "respostas_mes", "int")} de ${t("nps", "enviados_mes", "int")} clientes responderam`, ' data-min="8"')}
+        ${tile("NPS · trimestre", "nps", "nps_tri", "dec", "% de notas 9 e 10 menos % de notas 0 a 6", ' data-min="50"')}
+        ${tile("Taxa de resposta · trimestre", "nps", "taxa_resposta_tri", "pct", "Meta 80%", ' data-min="0.8"')}
+        ${tile("Notas de 0 a 6 · 30 dias", "nps", "detratores_30d", "int", "Clientes a quem ligar", ' data-max="0"')}
+        ${tile("Média · desde o início", "nps", "media_total", "dec", `${t("nps", "respostas_total", "int")} respostas`)}
+      </div>
+      <div class="op-table-wrap"><table class="op-table" id="tb-nps">${th([["Cliente"], ["Mês"], ["Nota", 1], ["Respondeu"], ["Valoriza"], ["Comentário"], ["Referência"], ["Pede chamada"]])}</table></div>
     </div>
     <div class="op-grid">
       <div class="op-card">
@@ -285,16 +296,8 @@ export const TEMPLATE = `
       ${tile("Ocupação OPERA BO hoje", "capacidade", "ocupacao_bo", "pct", `${t("capacidade", "clientes_bo", "int")} de ${t("capacidade", "capacidade_bo", "int")} clientes`, ' data-max="0.85"')}
       <div class="op-tile"><div class="lbl">Time to Lead · semana atual</div><div class="val" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</div><div class="sub">Mediana · objetivo 15 min</div></div>
       <div class="op-tile"><div class="lbl">Contactadas em 15 min</div><div class="val" data-source="ttl_semanal" data-field="pct_ttl_15" data-row="7" data-fmt="pct">—</div><div class="sub"><span data-source="ttl_semanal" data-field="leads_novas" data-row="7" data-fmt="int">—</span> leads novas esta semana</div></div>
-      ${tile("Nota de recomendação · trimestre", "nps", "media_tri", "dec", `NPS ${t("nps", "nps_tri", "dec")} · ${t("nps", "respostas_tri", "int")} respostas`, ' data-min="8"')}
-      ${tile("Nota de recomendação · mês", "nps", "media_mes", "dec", `${t("nps", "ciclo_mes", "mes")} · ${t("nps", "respostas_mes", "int")} de ${t("nps", "enviados_mes", "int")} clientes responderam`, ' data-min="8"')}
-      ${tile("Respostas à nota · trimestre", "nps", "taxa_resposta_tri", "pct", `${t("nps", "respostas_tri", "int")} de ${t("nps", "enviados_tri", "int")} clientes · meta 80%`, ' data-min="0.8"')}
     </div>
     <div class="op-card" style="margin-bottom:16px"><h2>Leads contactadas em 15 minutos, por semana</h2><p class="note">Últimas 8 semanas, leads novas de clientes (sem BD). Passa o rato para ver a mediana do Time to Lead.</p><div class="op-chart" id="ch-ttl"></div></div>
-    <div class="op-card" style="margin-bottom:16px">
-      <h2>Nota de recomendação · respostas</h2>
-      <p class="note">De 0 a 10, pedida no email de resumo mensal. ${t("nps", "detratores_30d", "int")} nota(s) de 0 a 6 nos últimos 30 dias.</p>
-      <div class="op-table-wrap"><table class="op-table" id="tb-nps">${th([["Cliente"], ["Mês"], ["Nota", 1], ["Respondeu"], ["Valoriza"], ["Comentário"], ["Referência"], ["Pede chamada"]])}</table></div>
-    </div>
     <div class="op-card">
       <h2>Por cliente · período escolhido</h2>
       <p class="note">Carga em slots: o maior entre 1 e as leads trabalhadas por dia a dividir por 25. Tarefas atrasadas são as de hoje.</p>
