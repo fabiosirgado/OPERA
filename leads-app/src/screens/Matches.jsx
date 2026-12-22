@@ -18,7 +18,7 @@ export default function Matches({ ctx, estado, version, onChanged }) {
     <>
       <div className="top"><div><h1>Matches</h1>
         <div className="sub">{investidor ? "Casas fora do mercado que encaixam no que procuram." : "Quem tem casa e quem a procura, antes de chegar aos portais."}</div></div></div>
-      <LigarAvisos />
+      {!ctx.verComo && <LigarAvisos />}
       <div className="pills mtabs" role="tablist">
         {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "aceites" && estado.por_ler > 0 && <span className="ubadge">{estado.por_ler}</span>}{k === "referencias" && estado.referencias > 0 && <span className="ubadge">{estado.referencias}</span>}</button>)}
       </div>
@@ -27,7 +27,7 @@ export default function Matches({ ctx, estado, version, onChanged }) {
       {tab === "rede" && investidor && !estado.acesso && <Amostra ctx={ctx} estado={estado} onCriterios={() => setTab("carteira")} />}
       {tab === "rede" && (!investidor || estado.acesso) && <Rede ctx={ctx} estado={estado} version={version} onChanged={onChanged} />}
       {tab === "aceites" && <Aceites ctx={ctx} version={version} />}
-      {tab === "carteira" && <Carteira investidor={investidor} onChanged={onChanged} />}
+      {tab === "carteira" && <Carteira investidor={investidor} clientId={ctx.verComo} onChanged={onChanged} />}
     </>
   );
 }
@@ -44,10 +44,10 @@ function LigarAvisos() {
   );
 }
 
-function useLista(vista, version) {
+function useLista(vista, version, client = null) {
   const [list, setList] = useState(null);
   const [run] = useAction();
-  const load = useCallback(() => matchLista(vista).then(setList), [vista]);
+  const load = useCallback(() => matchLista(vista, client).then(setList), [vista, client]);
   useEffect(() => { run(load); }, [load, run, version]);
   return [list, setList, load];
 }
@@ -71,7 +71,7 @@ function Referencias({ ctx, passadas, version, onChanged }) {
   const [d, setD] = useState(null);
   const [aceitar, setAceitar] = useState(null);
   const [run, busy] = useAction();
-  const load = useCallback(() => referencias().then(setD), []);
+  const load = useCallback(() => referencias(ctx.verComo).then(setD), [ctx.verComo]);
   useEffect(() => { run(load); }, [load, run, version]);
   if (!d) return <div className="empty">A carregar…</div>;
   const responder = (r, sim) => run(() => referenciaResponder(r.id, sim), sim ? "A lead já está na vossa base" : "Referência recusada")
@@ -98,7 +98,7 @@ function Referencias({ ctx, passadas, version, onChanged }) {
 }
 
 function Base({ ctx, investidor, version, onChanged }) {
-  const [list, setList] = useLista("base", version);
+  const [list, setList] = useLista("base", version, ctx.verComo);
   const toast = useToast();
   const feito = useCallback((r, sim) => { setList((l) => l.filter((x) => x.id !== r.id)); toast(sim ? "Match aceite. Está em Matches aceites." : "Match passado"); onChanged(); if (sim) ctx.onOpenMatch(r.id); }, [setList, toast, onChanged, ctx]);
   const { responder, passar, busy, extra } = useResponder(feito);
@@ -134,8 +134,8 @@ export function ListaBase({ list, children }) {
 
 // Um cartão de cada vez: arrastar para o lado, ou os botões.
 function Rede({ ctx, estado, version, onChanged }) {
-  const [list, setList, reload] = useLista("rede", version);
-  const [espera] = useLista("espera", version);
+  const [list, setList, reload] = useLista("rede", version, ctx.verComo);
+  const [espera] = useLista("espera", version, ctx.verComo);
   const [dx, setDx] = useState(0);
   const [match, setMatch] = useState(null);
   const start = useRef(null);
@@ -189,7 +189,7 @@ function Rede({ ctx, estado, version, onChanged }) {
 }
 
 function Aceites({ ctx, version }) {
-  const [list] = useLista("aceites", version);
+  const [list] = useLista("aceites", version, ctx.verComo);
   if (!list) return <div className="empty">A carregar…</div>;
   if (!list.length) return <div className="panel empty">Os matches aceites ficam aqui, com o contacto e a conversa.</div>;
   return <ListaAceites list={list} onOpen={(id) => ctx.onOpenMatch(id)} />;

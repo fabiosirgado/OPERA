@@ -1,28 +1,54 @@
-import { useEffect, useState } from "react";
-import { matchEmFalta, matchEquipa, matchEstado, matchLista } from "../lib/matchesApi.js";
+import { useEffect, useMemo, useState } from "react";
+import { definirSoVer, matchEmFalta, matchEquipa, matchEstado, matchLista } from "../lib/matchesApi.js";
 import { ClientTag } from "../ui/bits.jsx";
-import { useAction } from "../ui/feedback.jsx";
-import { MatchCard, Razoes } from "../ui/matchBits.jsx";
-import { Carteira, ListaAceites, ListaBase } from "./Matches.jsx";
+import { useAction, useToast } from "../ui/feedback.jsx";
+import { MatchCard, MatchModal, Razoes } from "../ui/matchBits.jsx";
+import Matches, { Carteira, ListaAceites, ListaBase } from "./Matches.jsx";
 
 // Equipa OPERA: escolhe o cliente e vê os matches como ele os vê. Só para ver: quem responde é o cliente.
 export default function MatchesEquipa({ ctx, version }) {
   const [clientes, setClientes] = useState(null);
   const [escolhido, setEscolhido] = useState(ctx.filterClient || null);
+  const [verComo, setVerComo] = useState(false);
   const [run] = useAction();
   useEffect(() => { run(() => matchEquipa().then(setClientes)); }, [version, ctx.version, run]);
   // Com um só cliente ligado, entra logo nele.
   const client = escolhido ?? (clientes?.length === 1 ? clientes[0].id : "");
   const c = clientes?.find((x) => x.id === client);
+  if (c && verComo) return <VerComo key={c.id} c={c} ctx={ctx} version={version} onSair={() => setVerComo(false)} />;
   return (
     <>
       <div className="top"><div><h1>Matches</h1><div className="sub">{client ? "Os matches como o cliente os vê. Quem responde é ele." : "Escolhe um cliente para veres quem tem casa e quem a procura."}</div></div>
+        {c && <button type="button" className="btn primary" onClick={() => setVerComo(true)}>Ver como o cliente</button>}
         {clientes && <label className="f">Cliente<select value={client} onChange={(e) => setEscolhido(e.target.value)}><option value="">Todos os clientes</option>
           {client && !c && <option value={client}>{ctx.clients.find((x) => x.id === client)?.name || "Cliente"}</option>}
           {clientes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>}</div>
       {!clientes ? <div className="empty">A carregar…</div>
         : client ? (c ? <DoCliente key={client} c={c} ctx={ctx} version={version} /> : <div className="panel empty">Este cliente ainda não tem os matches ligados. Liga-se no Dashboard Admin, separador Matches.</div>)
           : <Todos clientes={clientes} ctx={ctx} version={version} onEscolher={setEscolhido} />}
+    </>
+  );
+}
+
+// O ecrã verdadeiro do cliente, com os dados dele. As gravações ficam bloqueadas enquanto aqui se está.
+function VerComo({ c, ctx, version, onSair }) {
+  const [estado, setEstado] = useState(null);
+  const [pronto, setPronto] = useState(false);
+  const [telemovel, setTelemovel] = useState(true);
+  const [match, setMatch] = useState(null);
+  const [run] = useAction();
+  useEffect(() => { definirSoVer(true); setPronto(true); return () => definirSoVer(false); }, []);
+  useEffect(() => { run(() => matchEstado(c.id).then(setEstado)); }, [c.id, version, run]);
+  const toast = useToast();
+  // A ficha da lead é a da equipa e grava a sério, por isso daqui não se abre.
+  const dele = useMemo(() => ({ ...ctx, opera: false, verComo: c.id, onOpenMatch: setMatch, onOpenLead: () => toast("Para o cliente abre-se aqui a ficha da lead. Vê-a na vista da equipa."), onGo: () => {} }), [ctx, c.id, toast]);
+  return (
+    <>
+      <div className="banner orange mver"><span><b>A ver como {c.nome}.</b> {c.em_revisao ? "Ele ainda não vê isto: é o que vai ver quando o ligares. " : ""}Podes carregar em tudo, nada fica gravado.</span>
+        <span className="row"><button type="button" className="btn sm mlarg" onClick={() => setTelemovel(!telemovel)}>{telemovel ? "Ver em computador" : "Ver em telemóvel"}</button>
+          <button type="button" className="btn sm primary" onClick={onSair}>Voltar à vista da equipa</button></span></div>
+      {!estado || !pronto ? <div className="empty">A carregar…</div> : <div className={telemovel ? "mtele" : "mpc"}><Matches ctx={dele} estado={estado} version={version} onChanged={() => {}} /></div>}
+      {match && <MatchModal key={match} id={match} clientId={c.id} opera={false} onClose={() => setMatch(null)} onOpenLead={dele.onOpenLead} />}
     </>
   );
 }
