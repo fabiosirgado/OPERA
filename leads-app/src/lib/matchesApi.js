@@ -8,6 +8,7 @@ const rpc = async (name, args) => {
 };
 
 export const matchEstado = (client = null) => rpc("match_estado", { p_client: client });
+export const matchEquipa = () => rpc("match_equipa", {});
 export const matchLista = (vista, client = null, lead = null) => rpc("match_lista", { p_vista: vista, p_client: client, p_lead: lead });
 export const matchVer = (id, client = null) => rpc("match_ver", { p_match: id, p_client: client });
 export const matchResponder = (id, sim, motivo = null) => rpc("match_responder", { p_match: id, p_sim: sim, p_motivo: motivo });
