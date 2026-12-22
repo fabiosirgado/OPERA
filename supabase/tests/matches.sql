@@ -78,6 +78,12 @@ begin
   perform pg_temp.ok(jsonb_array_length(v) = 1 and v -> 0 ->> 'forca' = 'forte', 'um match forte na própria base (e Faro fica de fora)');
   perform pg_temp.ok(v -> 0 -> 'oferta' ->> 'nome' = 'Vendedora Secreta' and v -> 0 -> 'procura' ->> 'nome' = 'Comprador Interno', 'na própria base veem-se os nomes');
   m := (v -> 0 ->> 'id')::uuid;
+  -- Mais de 5 compradores para a mesma casa: vêm todos.
+  insert into public.leads (client_id, name, phone, stage_id, qualification, entry_stage)
+    select pg_temp.i('A'), 'Mais um ' || g, '92000000' || g, (select id from public.lead_stages where key = 'qualificada'), '{"Objetivo":"Comprador"}', 'bd' from generate_series(1, 7) g;
+  perform public.match_perfil_lead_guardar(l.id, 'procura', '{"zonas_texto":"Ramada","quartos_min":3,"preco":305000}') from public.leads l where l.client_id = pg_temp.i('A') and l.name like 'Mais um %';
+  perform pg_temp.ok((select count(*) = 8 and count(distinct x ->> 'casa') = 1 from jsonb_array_elements(public.match_lista('base')) x), 'a casa mostra todos os compradores, não só 5');
+  delete from public.leads where client_id = pg_temp.i('A') and name like 'Mais um %';
 
   perform pg_temp.como('ub');
   perform public.match_perfil_lead_guardar(pg_temp.i('comp_b'), 'procura', '{"zonas_texto":"Ramada","tipo":"apartamento","quartos_min":2,"quartos_max":3,"preco":305000}');

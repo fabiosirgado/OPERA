@@ -1,6 +1,6 @@
 // Peças dos matches: cartão de cada lado, razões, formulário do imóvel ou da procura e janela do match.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EXTRAS, FORCA, MOTIVOS, TIPOS, euros, faltam, oQue, precoTexto } from "../lib/matches.js";
+import { EXTRAS, FORCA, MOTIVOS, TIPOS, euros, faltam, oQue, porCasa, precoTexto } from "../lib/matches.js";
 import { matchEnviar, matchMarcar, matchMensagens, matchResponder, matchTelefone, matchVer } from "../lib/matchesApi.js";
 import { fmtWhen, waLink } from "../lib/format.js";
 import { Modal, useAction, useToast } from "./feedback.jsx";
@@ -66,6 +66,27 @@ export function MatchCard({ m, onOpen, children }) {
       {children}
     </article>
   );
+}
+
+// Os primeiros 5 e um botão para abrir os restantes.
+export function VerMais({ list, nome = ["match", "matches"], curta, children }) {
+  const [todos, setTodos] = useState(false);
+  const resto = list.length - 5;
+  return (
+    <>
+      <div className={`mlista ${curta ? "curta" : ""}`}>{(todos ? list : list.slice(0, 5)).map(children)}</div>
+      {resto > 0 && <button type="button" className="btn sm mmais" aria-expanded={todos} onClick={() => setTodos(!todos)}>{todos ? "Mostrar só os 5 melhores" : `Ver mais ${resto} ${nome[resto === 1 ? 0 : 1]}`}</button>}
+    </>
+  );
+}
+
+// Uma secção por casa, com os compradores dela.
+export function PorCasa({ list, children }) {
+  return porCasa(list).map(({ id, casa, matches }) => (
+    <section key={id} className="mcasa">
+      <div className="mch"><h3>{casa.nome}</h3><span>{[casa.tipologia, casa.zona, precoTexto(casa)].filter(Boolean).join(" · ")}</span><b>{matches.length} {matches.length === 1 ? "comprador" : "compradores"}</b></div>
+      <VerMais list={matches} nome={["comprador", "compradores"]}>{children}</VerMais>
+    </section>));
 }
 
 export function MotivoModal({ onEscolher, onClose }) {

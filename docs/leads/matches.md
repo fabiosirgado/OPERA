@@ -20,7 +20,7 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 
 ## Regras
 
-- **Match:** a zona e a tipologia decidem, o preço ordena. Fica de fora uma casa a mais de 1,5 vezes o valor máximo, e abaixo de 60% do valor nunca é forte. O cliente vê os 5 melhores compradores de cada casa, sem as sugestões fracas.
+- **Match:** a zona e a tipologia decidem, o preço ordena. Fica de fora uma casa a mais de 1,5 vezes o valor máximo, e abaixo de 60% do valor nunca é forte. A lista junta os compradores por casa: mostra os 5 melhores e abre os restantes no botão "Ver mais", sem as sugestões fracas.
 - **Própria base:** nomes visíveis; um utilizador aceita e fica aceite.
 - **Rede:** cartão anónimo; o contacto do consultor só sai depois dos dois sins. Os dados da lead nunca passam para o outro cliente.
 - **Investidor:** é um cliente SA do tipo investidor que paga o Match à parte (500 € por mês por defeito, `match_config.match_investidor_valor`). O que procura fica em Matches; nas leads dele só conta a casa. O consultor vê "Comprador direto". Sem Match pago vê só quantas casas encaixam.
@@ -32,7 +32,7 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 
 ## Passagem à produção
 
-1. Aplicar as seis migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+1. Aplicar as sete migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
 2. Publicar a função nova `leads-matches`, depois o site.
 3. No Dashboard Admin, separador Matches: ligar um cliente; a leitura das notas começa sozinha (ou no botão).
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.
