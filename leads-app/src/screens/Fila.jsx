@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, pausaAbrir, pausaFechar, ultimaChamada, updateLead } from "../lib/leadsApi.js";
+import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, pausaAbrir, powerAbrir, powerSinal, powerFechar, powerChamada, pausaFechar, ultimaChamada, updateLead } from "../lib/leadsApi.js";
 import { meetingIso } from "../lib/setting.js";
 import { dueFrom, fmtDate, localInput } from "../lib/format.js";
 import { Modal, useAction } from "../ui/feedback.jsx";
@@ -212,6 +212,24 @@ export default function Fila({ ctx }) {
   // Fica ligado ou desligado em cada computador (guardado no navegador); por defeito está desligado.
   const [power, setPowerState] = useState(() => { try { return localStorage.getItem("opera_fila_power") === "1"; } catch { return false; } });
   const setPower = (v) => { setPowerState(v); try { localStorage.setItem("opera_fila_power", v ? "1" : "0"); } catch { /* sem armazenamento */ } };
+  // Utilização do Power: uma sessão desde que se liga até se desligar ou sair da Fila, com um sinal por minuto (se a
+  // janela fechar, a sessão acaba no último sinal). Uma falha neste registo nunca impede de trabalhar.
+  const sessao = useRef(Promise.resolve(null));
+  const motivoFim = useRef("saiu_da_fila");
+  const comSessao = (f) => { sessao.current = sessao.current.then(async (id) => { try { return (await f(id)) ?? id; } catch { return id; } }); };
+  useEffect(() => {
+    if (!power) return undefined;
+    motivoFim.current = "saiu_da_fila";
+    comSessao(() => powerAbrir());
+    const t = setInterval(() => comSessao((id) => (id ? powerSinal(id) : powerAbrir())), 60e3);
+    return () => {
+      clearInterval(t);
+      const motivo = motivoFim.current;
+      comSessao((id) => id && powerFechar(id, motivo));
+      sessao.current = sessao.current.then(() => null);
+    };
+  }, [power]);
+  const powerFalhou = () => comSessao((id) => id && powerSinal(id, true));
   const [pausa, setPausa] = useState(false);
   const [contagem, setContagem] = useState(null);
   const [aguarda, setAguarda] = useState(null); // { leadId, prevId, desde }: à espera do registo da chamada
@@ -245,6 +263,8 @@ export default function Fila({ ctx }) {
     try { prevId = (await ultimaChamada(leadId))?.id ?? null; } catch { /* segue sem referência */ }
     setAguarda({ leadId, prevId, desde: Date.now() });
     const ok = await ligar();
+    if (ok) comSessao((id) => id && powerChamada(id, leadId));
+    else powerFalhou();
     if (!ok) { setAguarda(null); pararPower("A chamada não arrancou: o Power ficou em pausa. Liga à mão ou retoma o Power."); }
   };
 
@@ -270,7 +290,7 @@ export default function Fila({ ctx }) {
       if (!vivo) return;
       if (curId !== aguarda.leadId) { setAguarda(null); return; }
       if (Date.now() - aguarda.desde > 60 * 60e3) {
-        setAguarda(null); pararPower("Não chegou o registo da chamada da CloudTalk: escolhe o resultado à mão. O Power ficou em pausa.");
+        powerFalhou(); setAguarda(null); pararPower("Não chegou o registo da chamada da CloudTalk: escolhe o resultado à mão. O Power ficou em pausa.");
         return;
       }
       let c = null;
@@ -287,6 +307,16 @@ export default function Fila({ ctx }) {
     const t = setInterval(ver, 3000);
     return () => { vivo = false; clearInterval(t); };
   }, [aguarda, curId, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A CloudTalk só avisa quando a chamada acaba: se ela nunca arrancar, não há aviso. Ao fim de 30 segundos aparece um
+  // botão para passar à lead seguinte, sem contar como tentativa. Quem está em conversa não precisa de carregar em nada.
+  const [demora, setDemora] = useState(false);
+  useEffect(() => {
+    setDemora(false);
+    if (!aguarda) return undefined;
+    const t = setTimeout(() => setDemora(true), 30e3);
+    return () => clearTimeout(t);
+  }, [aguarda]);
+  const naoArrancou = () => { powerFalhou(); setAguarda(null); seguinte(); };
   useEffect(() => { if (atendida && atendida !== curId) setAtendida(null); }, [curId, atendida]);
 
   const numeroErrado = () => { setAguarda(null); resultado("desqualificada", null, "Desqualificada: Contacto errado (número errado ou não atribuído)", { desq_reason: "Contacto errado" }); };
@@ -339,7 +369,7 @@ export default function Fila({ ctx }) {
       </div>
 
       <div className="row" style={{ alignItems: "center" }}>
-        <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { setPower(!power); setEscolherPausa(false); retomar(); }}>
+        <button type="button" className={`btn sm ${power ? "dark" : ""}`} onClick={() => { motivoFim.current = "desligou"; setPower(!power); setEscolherPausa(false); retomar(); }}>
           Power {power ? "ligado" : "desligado"}</button>
         {pausa
           ? <button type="button" className="btn sm primary" onClick={retomar}>{power ? "Retomar Power" : "Retomar"}</button>
@@ -409,8 +439,9 @@ export default function Fila({ ctx }) {
               {power && (contagem != null || aguarda) && (
                 <div className="banner blue" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: 0 }}>
                   <span style={{ flex: 1, minWidth: 200 }}>{aguarda
-                    ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender. Se já desligaste e isto não avança, escolhe o resultado à mão.</>
+                    ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender. Se já desligaste e isto não avança, escolhe o resultado à mão.{demora && " Se o telefone não chegou a tocar, passa à próxima: não conta como tentativa."}</>
                     : <><b>A ligar a {cur?.name} em {contagem}…</b></>}</span>
+                  {aguarda && demora && <button type="button" className="btn sm" onClick={naoArrancou}>A chamada não arrancou</button>}
                   {!aguarda && <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>}
                   {!aguarda && <button type="button" className="btn sm dark" onClick={() => { setContagem(null); ligarPower(); }}>Ligar já</button>}
                 </div>
