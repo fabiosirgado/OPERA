@@ -99,12 +99,27 @@ function Referencias({ ctx, passadas, version, onChanged }) {
 
 function Base({ ctx, investidor, version, onChanged }) {
   const [list, setList] = useLista("base", version);
-  const [filtro, setFiltro] = useState(null);
   const toast = useToast();
   const feito = useCallback((r, sim) => { setList((l) => l.filter((x) => x.id !== r.id)); toast(sim ? "Match aceite. Está em Matches aceites." : "Match passado"); onChanged(); if (sim) ctx.onOpenMatch(r.id); }, [setList, toast, onChanged, ctx]);
   const { responder, passar, busy, extra } = useResponder(feito);
   if (!list) return <div className="empty">A carregar…</div>;
   if (!list.length) return <div className="panel empty">{investidor ? "Nenhuma das vossas leads encaixa ainda no que procuram. Aparecem aqui assim que a OPERA qualificar um proprietário na zona certa." : "Ainda não há matches na vossa base. Aparecem assim que uma lead tiver casa e outra procurar na mesma zona."}</div>;
+  return (
+    <>
+      <ListaBase list={list}>{(m) => (
+        <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
+          <Razoes m={m} />
+          <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => passar(m)}>Passar</button>
+            <button type="button" className="btn sm primary" disabled={busy} onClick={() => responder(m, true)}>{investidor ? "Interessa-nos" : "Aceitar match"}</button></div>
+        </MatchCard>)}</ListaBase>
+      {extra}
+    </>
+  );
+}
+
+// Fortes e prováveis, juntos por casa. O mesmo para o cliente e para a equipa OPERA.
+export function ListaBase({ list, children }) {
+  const [filtro, setFiltro] = useState(null);
   const fortes = list.filter((m) => m.forca === "forte"), outros = list.filter((m) => m.forca !== "forte");
   const ver = (filtro ?? (fortes.length ? "forte" : "provavel")) === "forte" ? fortes : outros;
   return (
@@ -112,13 +127,7 @@ function Base({ ctx, investidor, version, onChanged }) {
       <div className="pills">{[["forte", "Fortes", fortes], ["provavel", "Prováveis", outros]].map(([k, l, x]) =>
         <button key={k} type="button" className={`pill ${ver === x ? "on" : ""}`} aria-pressed={ver === x} onClick={() => setFiltro(k)}>{l} · {x.length}</button>)}</div>
       {!ver.length && <div className="panel empty">Nada por responder aqui.</div>}
-      <PorCasa key={ver === fortes ? "f" : "p"} list={ver}>{(m) => (
-        <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
-          <Razoes m={m} />
-          <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => passar(m)}>Passar</button>
-            <button type="button" className="btn sm primary" disabled={busy} onClick={() => responder(m, true)}>{investidor ? "Interessa-nos" : "Aceitar match"}</button></div>
-        </MatchCard>)}</PorCasa>
-      {extra}
+      <PorCasa key={ver === fortes ? "f" : "p"} list={ver}>{children}</PorCasa>
     </>
   );
 }
@@ -183,8 +192,12 @@ function Aceites({ ctx, version }) {
   const [list] = useLista("aceites", version);
   if (!list) return <div className="empty">A carregar…</div>;
   if (!list.length) return <div className="panel empty">Os matches aceites ficam aqui, com o contacto e a conversa.</div>;
+  return <ListaAceites list={list} onOpen={(id) => ctx.onOpenMatch(id)} />;
+}
+
+export function ListaAceites({ list, onOpen }) {
   return <div className="mlista">{list.map((m) => (
-    <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
+    <MatchCard key={m.id} m={m} onOpen={onOpen}>
       {m.consultor && <div className="mminha"><small>{m.direto && m.meu_lado === "oferta" ? "Comprador" : "Consultor"}</small><b>{m.consultor.nome}</b><span>{[m.consultor.cliente, m.consultor.telefone].filter(Boolean).join(" · ")}</span></div>}
       <span className="sub" style={{ margin: 0, fontSize: 12 }}>{m.negocio ? "Negócio fechado" : m.negocio === false ? "Não deu negócio" : m.visita ? "Visita feita" : m.visita === false ? "Sem visita" : m.contacto_em ? "Já falaram" : "Falta o primeiro contacto"}</span>
     </MatchCard>))}</div>;

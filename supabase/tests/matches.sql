@@ -148,9 +148,11 @@ begin
   perform public.match_marcar(m2, 'visita'); perform public.match_marcar(m2, 'negocio', 300000);
   perform pg_temp.ok((select count(*) from public.matches where estado = 'sugerido' and oferta_id = (select id from public.match_perfis where lead_id = pg_temp.i('casa_a'))) = 0, 'casa vendida sai dos outros matches');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'o cliente não vê o painel');
+  perform pg_temp.falha('select public.match_equipa()', 'Só para a equipa%', 'o cliente não vê a lista de clientes');
   perform pg_temp.como('gl');
   perform pg_temp.falha('select public.match_painel()', 'Só um administrador%', 'um gestor de leads também não vê os valores');
   perform pg_temp.como('op');
+  perform pg_temp.ok((select (x ->> 'aceites')::int >= 1 and not (x ->> 'em_revisao')::boolean from jsonb_array_elements(public.match_equipa()) x where x ->> 'id' = pg_temp.i('B')::text), 'a equipa vê cada cliente em números');
   v := public.match_painel();
   perform pg_temp.ok((v -> 'funil' -> 'rede' ->> 'aceite')::int >= 1 and (v -> 'funil' -> 'rede' ->> 'negocio')::int >= 1 and (v ->> 'valor')::numeric >= 300000, 'o painel conta o match, o negócio e o valor');
   perform pg_temp.ok(exists (select 1 from jsonb_array_elements(public.match_em_falta(pg_temp.i('B'))) x where x ->> 'nome' = 'Vendedor do B' and x -> 'falta' ? 'zona'), 'lista do que falta saber');

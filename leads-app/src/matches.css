@@ -4,6 +4,9 @@
 .mlista.curta{margin-top:10px}
 .mcasa{margin-top:22px}.mch{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:10px}.mch h3{margin:0}.mch span{color:var(--mute);font-size:14px}.mch b{font-size:13px;margin-left:auto}
 .mmais{margin-top:12px}
+.mcli{text-align:left;cursor:pointer}.mcli:hover{border-color:var(--blue)}
+.mnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.mnums>span{display:flex;flex-direction:column;background:var(--bg);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--mute)}
+.mnums b{font-size:24px;color:var(--text)}.mnums b.f{color:#166534}
 .mcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
 .mtop{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mforca,.mdireto,.mnovo{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
