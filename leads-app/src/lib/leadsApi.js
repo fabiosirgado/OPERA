@@ -135,8 +135,11 @@ export async function callLead(lead) {
   await registerCall(lead.id, { via: "telefone" });
   return "telefone";
 }
-// Modo Power da Fila: a última chamada registada de uma lead (vem do webhook da CloudTalk quando a chamada acaba).
+// Modo Power da Fila: a última chamada feita a uma lead que JÁ ACABOU. O registo nasce quando se manda ligar, ainda sem
+// resultado; só quando a chamada acaba é que o webhook da CloudTalk lhe junta o call_id e se foi atendida. As chamadas
+// recebidas ficam de fora: não são o resultado da chamada que o Power fez.
 export const ultimaChamada = (leadId) => must(sb.from("lead_events").select("id, created_at, meta").eq("lead_id", leadId).eq("type", "call")
+  .not("meta->>call_id", "is", null).is("meta->>direction", null)
   .order("created_at", { ascending: false }).limit(1)).then((r) => r[0] || null);
 // Pausas com motivo (modo Power): abrir regista o início; retomar regista o fim.
 export const pausaAbrir = (motivo) => must(sb.from("lead_pausas").insert({ motivo }).select("id").single()).then((r) => r.id);

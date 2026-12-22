@@ -261,14 +261,15 @@ export default function Fila({ ctx }) {
     if (contagem === 0 && podeLigar) { setContagem(null); ligarPower(); }
   }, [contagem]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // À espera do registo da chamada: pergunta a cada 3 segundos. Sem registo em 4 minutos, o Power pára e o gestor escolhe à mão.
+  // À espera do fim da chamada: pergunta a cada 3 segundos. Uma conversa pode ser longa, por isso só ao fim de 1 hora sem
+  // registo é que o Power pára; até lá o gestor pode sempre escolher o resultado à mão (e o Power segue para a próxima).
   useEffect(() => {
     if (!aguarda) return undefined;
     let vivo = true;
     const ver = async () => {
       if (!vivo) return;
       if (curId !== aguarda.leadId) { setAguarda(null); return; }
-      if (Date.now() - aguarda.desde > 4 * 60e3) {
+      if (Date.now() - aguarda.desde > 60 * 60e3) {
         setAguarda(null); pararPower("Não chegou o registo da chamada da CloudTalk: escolhe o resultado à mão. O Power ficou em pausa.");
         return;
       }
@@ -408,7 +409,7 @@ export default function Fila({ ctx }) {
               {power && (contagem != null || aguarda) && (
                 <div className="banner blue" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", margin: 0 }}>
                   <span style={{ flex: 1, minWidth: 200 }}>{aguarda
-                    ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender.</>
+                    ? <><b>Em chamada com {cur?.name}.</b> Quando desligar, o resultado fica registado sozinho se não atender. Se já desligaste e isto não avança, escolhe o resultado à mão.</>
                     : <><b>A ligar a {cur?.name} em {contagem}…</b></>}</span>
                   {!aguarda && <button type="button" className="btn sm" onClick={() => setEscolherPausa(true)}>Pausar</button>}
                   {!aguarda && <button type="button" className="btn sm dark" onClick={() => { setContagem(null); ligarPower(); }}>Ligar já</button>}
