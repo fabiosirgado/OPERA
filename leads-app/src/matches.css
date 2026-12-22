@@ -49,3 +49,5 @@ button.mlado:hover{border-color:var(--blue)}
 @media (max-width:760px){.mfalta{grid-template-columns:minmax(0,1fr) auto}}
 .mfesta{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px;background:#F4FCF7;border-radius:12px}.mfesta b{font-size:22px}.mfesta a{font-size:22px;font-weight:700}
 .madm{display:flex;flex-direction:column;gap:14px}.madm h3{margin:0}
+.mamostra{display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:620px}
+.mamostra h2{margin:0;font-size:20px}.mamostra p{margin:0 0 8px;color:var(--mute)}.mnum{font-size:56px;line-height:1;color:var(--blue)}

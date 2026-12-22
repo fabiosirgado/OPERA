@@ -9,6 +9,7 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 | Onde | O quê |
 |---|---|
 | `supabase/migrations/20261222200000_leads_matches.sql` | Zonas, perfis, motor, respostas, conversa, avisos, medição e tarefas agendadas |
+| `supabase/migrations/20261222210000_leads_matches_investidor.sql` | Investidor SA + Match, amostra e referências |
 | `supabase/functions/leads-cloudtalk` | A leitura da chamada passa a devolver o imóvel e a procura; ação `match_notas` lê as notas antigas (só admin) |
 | `supabase/functions/leads-notify` | Envia os emails dos matches a quem não tem notificações ligadas |
 | `leads-app/src/screens/Matches.jsx` | Ecrã do cliente (consultor ou investidor) |
@@ -22,14 +23,15 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 - **Match:** a zona e a tipologia decidem, o preço ordena. Fica de fora uma casa a mais de 1,5 vezes o valor máximo.
 - **Própria base:** nomes visíveis; um utilizador aceita e fica aceite.
 - **Rede:** cartão anónimo; o contacto do consultor só sai depois dos dois sins. Os dados da lead nunca passam para o outro cliente.
-- **Investidor:** é um cliente do tipo investidor, só com critérios de procura. O consultor vê "Comprador direto".
+- **Investidor:** é um cliente SA do tipo investidor que paga o Match à parte (500 € por mês por defeito, `match_config.match_investidor_valor`). O que procura fica em Matches; nas leads dele só conta a casa. O consultor vê "Comprador direto". Sem Match pago vê só quantas casas encaixam.
+- **Referências:** o investidor pode passar à rede um proprietário que não lhe interessa, com a autorização dele registada. Só chega a consultores com as referências ligadas e na zona certa. O primeiro a aceitar fica com a lead na base e com um valor fixo a faturar (`match_config.referencia_valor`), haja ou não negócio. A fatura não é automática.
 - **Pessoa repetida:** se os dois clientes já têm o mesmo telefone na base, o par fica bloqueado e só a OPERA vê quantos são.
 - **Tabelas fechadas:** não têm políticas de propósito. Só as funções `match_*` leem e escrevem.
 - A rede precisa de duas coisas ligadas: `match_config.rede_ligada` (geral) e `match_clientes.rede` (cada cliente).
 
 ## Passagem à produção
 
-1. Aplicar a migração. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+1. Aplicar as duas migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
 2. Publicar `leads-notify` e `leads-cloudtalk`, depois o site.
 3. No Dashboard Admin, separador Matches: ligar um cliente e carregar em "Ler as notas".
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.

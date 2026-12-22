@@ -3,7 +3,7 @@
 begin;
 create temp table t_ids (k text primary key, id uuid not null default gen_random_uuid());
 grant select on t_ids to authenticated;
-insert into t_ids (k) values ('A'), ('B'), ('I'), ('ua'), ('ua2'), ('ub'), ('ui'), ('op'), ('casa_a'), ('comp_a'), ('casa_b'), ('comp_b'), ('rep_a'), ('rep_b'), ('longe_a');
+insert into t_ids (k) values ('A'), ('B'), ('I'), ('ua'), ('ua2'), ('ub'), ('ui'), ('op'), ('casa_a'), ('comp_a'), ('casa_b'), ('comp_b'), ('rep_a'), ('rep_b'), ('longe_a'), ('casa_i');
 create function pg_temp.i(p text) returns uuid language sql stable as $$ select id from t_ids where k = p $$;
 create function pg_temp.como(p text) returns void language sql as $$
   select set_config('request.jwt.claims', case when p is null then '' else jsonb_build_object('sub', pg_temp.i(p), 'role', 'authenticated', 'aal', 'aal2')::text end, true) $$;
@@ -43,11 +43,11 @@ begin
 
   -- Ligar clientes
   perform pg_temp.como('ua');
-  perform pg_temp.falha(format('select public.match_cliente_definir(%L, true, ''consultor'', true)', pg_temp.i('A')), 'Só um administrador%', 'cliente não liga os matches sozinho');
+  perform pg_temp.falha(format('select public.match_cliente_definir(%L, ''{}'')', pg_temp.i('A')), 'Só um administrador%', 'cliente não liga os matches sozinho');
   perform pg_temp.como('op');
-  perform public.match_cliente_definir(pg_temp.i('A'), true, 'consultor', true);
-  perform public.match_cliente_definir(pg_temp.i('B'), true, 'consultor', true);
-  perform public.match_cliente_definir(pg_temp.i('I'), true, 'investidor', true);
+  perform public.match_cliente_definir(pg_temp.i('A'), '{"ativo":true,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas, Loures"}');
+  perform public.match_cliente_definir(pg_temp.i('B'), '{"ativo":true,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas"}');
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"amostra"}');
   perform public.match_config_guardar(false, 5, 72);
 
   perform pg_temp.como('ua');
@@ -76,6 +76,13 @@ begin
   -- Investidor
   perform pg_temp.como('ui');
   perform public.match_carteira_guardar('{"titulo":"Fundo Segredo","zonas_texto":"Odivelas","tipo":"apartamento","quartos_min":2,"preco":320000,"estrategia":"Comprar para arrendar"}');
+
+  v := public.match_estado();
+  perform pg_temp.ok((v ->> 'amostra')::int = 1 and not (v ->> 'acesso')::boolean, 'sem Match o investidor vê só quantas casas encaixam');
+  perform pg_temp.ok(not exists (select 1 from public.matches where direto and client_procura = pg_temp.i('I')), 'e os consultores não recebem um comprador que não pode responder');
+  perform pg_temp.como('op');
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"completo"}');
+  perform pg_temp.ok((select mensalidade from public.match_clientes where client_id = pg_temp.i('I')) = 500, 'o Match do investidor fica a 500 € por mês');
 
   -- Ligar a rede
   perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72);
@@ -150,13 +157,49 @@ begin
   update public.matches set expira_em = now() - interval '1 minute' where id = m;
   perform private.match_manutencao();
   perform pg_temp.ok((select estado from public.matches where id = m) = 'expirado', 'sem resposta em 72 horas: expira');
+
+  -- Investidor com SA: as casas que lhe chegam cruzam com o que procura e, se não quiser, passa a referência
+  perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72, 500, 100);
+  insert into public.leads (id, client_id, name, phone, stage_id, qualification, entry_stage)
+  values (pg_temp.i('casa_i'), pg_temp.i('I'), 'Proprietária do Investidor', '910000009', (select id from public.lead_stages where key = 'qualificada'), '{"Objetivo":"Proprietário"}', 'bd');
+  perform pg_temp.como('ui');
+  perform public.match_perfil_lead_guardar(pg_temp.i('casa_i'), 'oferta', '{"zonas_texto":"Ramada, Odivelas","tipo":"apartamento","quartos_min":2,"preco":230000}');
+  perform pg_temp.falha(format('select public.match_perfil_lead_guardar(%L, ''procura'', ''{"zonas_texto":"Loures"}'')', pg_temp.i('casa_i')), 'Num cliente investidor%', 'a procura do investidor não fica na lead');
+  perform pg_temp.ok(jsonb_array_length(public.match_lista('base')) >= 1, 'a casa que chega pelo SA dá match com o que o investidor procura');
+  perform pg_temp.ok(not exists (select 1 from public.matches where client_oferta = pg_temp.i('I') and ambito = 'rede'), 'as leads do investidor não vão sozinhas para a rede');
+  perform pg_temp.falha(format('select public.match_referir(%L, false)', pg_temp.i('casa_i')), 'Falta a autorização%', 'sem autorização do proprietário não passa');
+  perform public.match_referir(pg_temp.i('casa_i'), true);
+  perform pg_temp.falha(format('select public.match_referir(%L, true)', pg_temp.i('casa_i')), 'Esta lead já foi%', 'não passa duas vezes');
+  perform pg_temp.como('ua');
+  perform pg_temp.falha(format('select public.match_referir(%L, true)', pg_temp.i('casa_a')), 'Só um cliente investidor%', 'um consultor não passa referências');
+  v := public.match_referencias_lista();
+  perform pg_temp.ok(jsonb_array_length(v -> 'disponiveis') = 1 and v::text !~* 'Proprietária do|910000009|Teste match I', 'o consultor vê a referência sem nome nem contacto');
+  m := (v -> 'disponiveis' -> 0 ->> 'id')::uuid;
+  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 50)', m), 'O valor da referência mudou%', 'não aceita por um valor diferente do atual');
+  perform pg_temp.como('ub'); perform public.match_referencia_responder(m, false);
+  perform pg_temp.ok(jsonb_array_length(public.match_referencias_lista() -> 'disponiveis') = 0, 'quem recusa deixa de a ver');
+  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 100)', m), 'Esta referência já não%', 'e já não a pode aceitar');
+  perform pg_temp.como('ua');
+  v := public.match_referencia_responder(m, true, 100);
+  perform pg_temp.ok((select client_id = pg_temp.i('A') and name = 'Proprietária do Investidor' and source = 'Referência de investidor' from public.leads where id = (v ->> 'lead_id')::uuid), 'ao aceitar, a lead nasce na base do consultor');
+  perform pg_temp.ok(exists (select 1 from public.matches where oferta_id = (select id from public.match_perfis where lead_id = (v ->> 'lead_id')::uuid)), 'e entra logo nos matches dele');
+  perform pg_temp.falha(format('select public.match_referencia_responder(%L, true, 100)', m), 'Esta referência já não%', 'só um consultor fica com ela');
+  perform pg_temp.como('op');
+  v := public.match_painel();
+  perform pg_temp.ok((v ->> 'receita_match')::numeric >= 500 and (v -> 'referencias' ->> 'valor')::numeric >= 100, 'o painel mostra a receita do Match e das referências');
+
+  -- Fim do acesso
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"completo","valido_ate":"2020-01-01"}');
+  perform pg_temp.como('ui');
+  perform pg_temp.ok(public.match_lista('rede') = '[]' and public.match_lista('base') = '[]' and (public.match_estado() ->> 'amostra')::int >= 0, 'Match acabado: volta à amostra');
+  perform pg_temp.ok(not exists (select 1 from public.matches where direto and estado = 'sugerido' and client_procura = pg_temp.i('I')), 'e sai dos cartões dos consultores');
 end $$;
 
 -- Acesso direto às tabelas, com o papel real da aplicação
 select pg_temp.como('ua');
 set local role authenticated;
 do $$ declare t text; begin
-  foreach t in array array['match_perfis', 'matches', 'match_eventos', 'match_mensagens', 'match_contactos', 'match_avisos', 'match_clientes', 'match_config', 'match_leituras'] loop
+  foreach t in array array['match_perfis', 'matches', 'match_eventos', 'match_mensagens', 'match_contactos', 'match_avisos', 'match_clientes', 'match_config', 'match_leituras', 'match_referencias', 'match_referencia_recusas'] loop
     begin execute format('select 1 from public.%I limit 1', t); raise exception 'FALHOU: % lê-se diretamente', t; exception when insufficient_privilege then null; end;
   end loop;
   begin perform public.match_ia_guardar(gen_random_uuid(), '{}'); raise exception 'FALHOU: função interna aberta'; exception when insufficient_privilege then null; end;

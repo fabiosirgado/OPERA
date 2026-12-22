@@ -57,21 +57,20 @@ export default function Shell({ access }) {
     const t = setInterval(() => { if (document.visibilityState === "visible") loadMatches(); }, 60_000);
     return () => clearInterval(t);
   }, [loadMatches]);
-  const investidor = !opera && matchInfo?.ativo && matchInfo.tipo === "investidor";
+  const matchNovos = (matchInfo?.novos || 0) + (matchInfo?.por_ler || 0) + (matchInfo?.referencias || 0);
   const comMatches = matchInfo?.ativo ? [["matches", "Matches"]] : [];
   const items = opera
     ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ...comMatches, ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
-    : investidor ? [...comMatches, ["conversa", "Conversa com a OPERA"], ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])]
     : [["pipeline", "As vossas leads"], ...comMatches, ["conversa", "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
   const [view, setView] = useState(() => ((opera && read(VIEW_KEY) === "admin") || items.some(([k]) => k === read(VIEW_KEY)) ? read(VIEW_KEY) : items[0][0]));
   const go = (v) => { setView(v); write(VIEW_KEY, v); };
   // Sem acesso ao Dashboard Admin (ou retirado): volta ao primeiro ecrã.
   useEffect(() => { if (adminNivel === null && view === "admin") go(items[0][0]); });
 
-  // Os matches só se sabem depois de o servidor responder: um investidor não tem leads, começa logo neles.
+  // Matches desligados entretanto: volta ao primeiro ecrã.
   useEffect(() => {
     if (!matchInfo) return;
-    if (investidor ? !items.some(([k]) => k === view) : view === "matches" && !matchInfo.ativo) go(items[0][0]);
+    if (view === "matches" && !matchInfo.ativo) go(items[0][0]);
   });
 
   const [stages, setStages] = useState([]);
@@ -211,13 +210,13 @@ export default function Shell({ access }) {
     onRefsChanged: () => { loadRefs(); bump(); },
     onOpenLead: (id) => setModal({ kind: "lead", id }),
     onOpenMatch: (id, client = null) => setModal({ kind: "match", id, client }),
-    onMatches,
+    onMatches, matchInfo,
     onGo: (v) => go(v),
     onNewLead: () => setModal({ kind: "newLead" }),
     onNewStage: () => setModal({ kind: "newStage" }),
     onOpenLabels: (client) => setModal((m) => ({ kind: "labels", back: m?.kind === "lead" ? m.id : null, client })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setting, bump, loadRefs, onMatches]);
+  }), [profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setting, bump, loadRefs, onMatches, matchInfo]);
 
   // Links dos emails e das notificações: ?lead=<id> abre logo a ficha e ?conversa=<cliente> a conversa (depois do login).
   const openFromLink = (search) => {
@@ -270,7 +269,7 @@ export default function Shell({ access }) {
             <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => go(k)}>
               {label}{k === "hoje" && dueToday > 0 && <span className="badge">{dueToday}</span>}
               {k === "pipeline" && newCount > 0 && <span className="badge new" title="Leads novas por pegar">{newCount}</span>}
-              {k === "matches" && !opera && (matchInfo?.novos || 0) + (matchInfo?.por_ler || 0) > 0 && <span className="badge new" title="Matches por ver">{matchInfo.novos + matchInfo.por_ler}</span>}
+              {k === "matches" && !opera && matchNovos > 0 && <span className="badge new" title="Matches por ver">{matchNovos}</span>}
               {(k === "conversas" || k === "conversa") && unread > 0 && <span className="badge msg" title="Mensagens por ler">{unread}</span>}
             </button>
           ))}

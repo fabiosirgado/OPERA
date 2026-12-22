@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { carteira, carteiraApagar, carteiraGuardar, carteiraImportar, matchLista } from "../lib/matchesApi.js";
-import { faltam, linhasDeImoveis, oQue, precoTexto } from "../lib/matches.js";
+import { carteira, carteiraApagar, carteiraGuardar, carteiraImportar, matchLista, referenciaResponder, referencias } from "../lib/matchesApi.js";
+import { euros, faltam, linhasDeImoveis, oQue, precoTexto } from "../lib/matches.js";
 import { enablePush, pushState } from "../lib/push.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { Forca, Lado, MatchCard, PerfilForm, Razoes, useResponder } from "../ui/matchBits.jsx";
@@ -9,19 +9,22 @@ import { Forca, Lado, MatchCard, PerfilForm, Razoes, useResponder } from "../ui/
 export default function Matches({ ctx, estado, version, onChanged }) {
   const investidor = estado.tipo === "investidor";
   const tabs = investidor
-    ? [["rede", "Oportunidades"], ["aceites", "Os vossos matches"], ["carteira", "O que procuram"]]
-    : [["base", "Na vossa base"], ["rede", "Rede OPERA"], ["aceites", "Matches aceites"], ["carteira", "Imóveis ativos"]];
-  const [tab, setTab] = useState(tabs[0][0]);
+    ? [["rede", "Oportunidades"], ...(estado.acesso ? [["base", "Nas vossas leads"]] : []), ["aceites", "Os vossos matches"], ["carteira", "O que procuram"], ...(estado.acesso ? [["passadas", "Passadas à rede"]] : [])]
+    : [["base", "Na vossa base"], ["rede", "Rede OPERA"], ["aceites", "Matches aceites"], ["carteira", "Imóveis ativos"], ...(estado.recebe_referencias ? [["referencias", "Referências"]] : [])];
+  const [escolhida, setTab] = useState(tabs[0][0]);
+  const tab = tabs.some(([k]) => k === escolhida) ? escolhida : tabs[0][0];
   return (
     <>
       <div className="top"><div><h1>Matches</h1>
         <div className="sub">{investidor ? "Casas fora do mercado que encaixam no que procuram." : "Quem tem casa e quem a procura, antes de chegar aos portais."}</div></div></div>
       <LigarAvisos />
       <div className="pills mtabs" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "aceites" && estado.por_ler > 0 && <span className="ubadge">{estado.por_ler}</span>}</button>)}
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`pill ${tab === k ? "on" : ""}`} onClick={() => setTab(k)}>{l}{k === "aceites" && estado.por_ler > 0 && <span className="ubadge">{estado.por_ler}</span>}{k === "referencias" && estado.referencias > 0 && <span className="ubadge">{estado.referencias}</span>}</button>)}
       </div>
-      {tab === "base" && <Base ctx={ctx} version={version} onChanged={onChanged} />}
-      {tab === "rede" && <Rede ctx={ctx} estado={estado} version={version} onChanged={onChanged} />}
+      {(tab === "referencias" || tab === "passadas") && <Referencias key={tab} ctx={ctx} passadas={tab === "passadas"} version={version} onChanged={onChanged} />}
+      {tab === "base" && <Base ctx={ctx} investidor={investidor} version={version} onChanged={onChanged} />}
+      {tab === "rede" && investidor && !estado.acesso && <Amostra ctx={ctx} estado={estado} onCriterios={() => setTab("carteira")} />}
+      {tab === "rede" && (!investidor || estado.acesso) && <Rede ctx={ctx} estado={estado} version={version} onChanged={onChanged} />}
       {tab === "aceites" && <Aceites ctx={ctx} version={version} />}
       {tab === "carteira" && <Carteira investidor={investidor} onChanged={onChanged} />}
     </>
@@ -48,20 +51,65 @@ function useLista(vista, version) {
   return [list, setList, load];
 }
 
-function Base({ ctx, version, onChanged }) {
+// Investidor sem o Match (ou com ele acabado): vê o número, não as casas.
+function Amostra({ ctx, estado, onCriterios }) {
+  const n = estado.amostra || 0;
+  return (
+    <div className="panel mamostra">
+      <b className="mnum">{n}</b>
+      <h2>{n === 1 ? "casa fora do mercado encaixa no que procuram" : "casas fora do mercado encaixam no que procuram"}</h2>
+      <p>{estado.valido_ate ? "O vosso acesso ao Match acabou. " : ""}Com o Match veem cada casa e falam diretamente com o consultor, antes de ela chegar aos portais.</p>
+      <div className="row"><button type="button" className="btn primary" onClick={() => ctx.onGo("conversa")}>Falar com a OPERA</button>
+        <button type="button" className="btn" onClick={onCriterios}>Mudar o que procuram</button></div>
+    </div>
+  );
+}
+
+// Consultor: proprietários que um investidor não vai comprar. Investidor: os que já passou.
+function Referencias({ ctx, passadas, version, onChanged }) {
+  const [d, setD] = useState(null);
+  const [aceitar, setAceitar] = useState(null);
+  const [run, busy] = useAction();
+  const load = useCallback(() => referencias().then(setD), []);
+  useEffect(() => { run(load); }, [load, run, version]);
+  if (!d) return <div className="empty">A carregar…</div>;
+  const responder = (r, sim) => run(() => referenciaResponder(r.id, sim, sim ? d.valor : null), sim ? "A lead já está na vossa base" : "Referência recusada")
+    .then(async (x) => { setAceitar(null); await load().catch(() => {}); onChanged(); if (x?.lead_id) ctx.onOpenLead(x.lead_id); });
+  if (passadas) return !d.passadas.length
+    ? <div className="panel empty">Quando uma casa não vos interessar, abram a lead e passem-na à rede. Com a autorização do proprietário, um consultor da zona fica com ela.</div>
+    : <div className="panel">{d.passadas.map((r) => <button key={r.id} type="button" className="mfalta" onClick={() => ctx.onOpenLead(r.lead_id)}><span><b>{r.nome}</b><small>{oQue(r.cartao)} · {r.cartao.zona}</small></span><span className="mperg">{r.estado === "aceite" ? `Ficou com ${r.consultor}` : "À espera de um consultor"}</span></button>)}</div>;
+  return (
+    <>
+      <div className="mlista">{d.disponiveis.map((r) => (
+        <article key={r.id} className="mcard"><div className="mtop"><span className="mforca provavel">Proprietário referenciado</span></div>
+          <Lado c={r.cartao} titulo="Quer vender" />
+          <span className="sub" style={{ margin: 0, fontSize: 13 }}>Passado por um investidor, com autorização do proprietário. O primeiro a aceitar fica com ele.</span>
+          <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => responder(r, false)}>Recusar</button>
+            <button type="button" className="btn sm primary" disabled={busy} onClick={() => setAceitar(r)}>Aceitar por {euros(d.valor)}</button></div></article>))}</div>
+      {!d.disponiveis.length && <div className="panel empty">Não há referências na vossa zona. Avisamos quando houver.</div>}
+      {d.recebidas.length > 0 && <div className="panel"><h3>Já recebidas · {d.recebidas.length}</h3>{d.recebidas.map((r) => (
+        <button key={r.id} type="button" className="mfalta" disabled={!r.lead_id} onClick={() => ctx.onOpenLead(r.lead_id)}><span><b>{r.nome || "Lead apagada"}</b><small>Passada por {r.investidor || "um investidor"}</small></span><span>{euros(r.valor)}</span></button>))}</div>}
+      {aceitar && <Modal title="Aceitar esta referência?" onClose={() => setAceitar(null)}>
+        <span>A lead entra na vossa base com o nome e o contacto do proprietário. Custa <b>{euros(d.valor)}</b>, com ou sem negócio, e a OPERA junta à próxima fatura.</span>
+        <div className="actions"><button type="button" className="btn" onClick={() => setAceitar(null)}>Voltar</button><button type="button" className="btn primary" disabled={busy} onClick={() => responder(aceitar, true)}>Aceitar por {euros(d.valor)}</button></div></Modal>}
+    </>
+  );
+}
+
+function Base({ ctx, investidor, version, onChanged }) {
   const [list, setList] = useLista("base", version);
   const toast = useToast();
   const feito = useCallback((r, sim) => { setList((l) => l.filter((x) => x.id !== r.id)); toast(sim ? "Match aceite. Está em Matches aceites." : "Match passado"); onChanged(); if (sim) ctx.onOpenMatch(r.id); }, [setList, toast, onChanged, ctx]);
   const { responder, passar, busy, extra } = useResponder(feito);
   if (!list) return <div className="empty">A carregar…</div>;
-  if (!list.length) return <div className="panel empty">Ainda não há matches na vossa base. Aparecem assim que uma lead tiver casa e outra procurar na mesma zona.</div>;
+  if (!list.length) return <div className="panel empty">{investidor ? "Nenhuma das vossas leads encaixa ainda no que procuram. Aparecem aqui assim que a OPERA qualificar um proprietário na zona certa." : "Ainda não há matches na vossa base. Aparecem assim que uma lead tiver casa e outra procurar na mesma zona."}</div>;
   return (
     <>
       <div className="mlista">{list.map((m) => (
         <MatchCard key={m.id} m={m} onOpen={(id) => ctx.onOpenMatch(id)}>
           <Razoes m={m} />
           <div className="actions"><button type="button" className="btn sm" disabled={busy} onClick={() => passar(m)}>Passar</button>
-            <button type="button" className="btn sm primary" disabled={busy} onClick={() => responder(m, true)}>Aceitar match</button></div>
+            <button type="button" className="btn sm primary" disabled={busy} onClick={() => responder(m, true)}>{investidor ? "Interessa-nos" : "Aceitar match"}</button></div>
         </MatchCard>))}</div>
       {extra}
     </>

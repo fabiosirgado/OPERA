@@ -15,10 +15,10 @@ const Pessoa = () => (
 export const Forca = ({ m }) => <span className={`mforca ${m.forca}`}>{FORCA[m.forca]}</span>;
 
 // Um lado do match. Com nome é uma lead (ou imóvel) da própria base; sem nome é o cartão anónimo da rede.
-export function Lado({ c, onOpenLead }) {
+export function Lado({ c, titulo, onOpenLead }) {
   const oferta = c.lado === "oferta";
   const dono = Boolean(c.nome);
-  const quem = dono ? c.nome : c.origem === "investidor" ? "Comprador direto" : oferta ? "Casa de outro consultor" : "Comprador de outro consultor";
+  const quem = titulo || dono ? titulo || c.nome : c.origem === "investidor" ? "Comprador direto" : oferta ? "Casa de outro consultor" : "Comprador de outro consultor";
   const body = (
     <>
       <span className="mico">{oferta ? <Casa /> : <Pessoa />}</span>
