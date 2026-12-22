@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>OPERA · A tua nota</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --ink:#0A1130; --muted:#586090; --blue:#2451FF; --teal:#2DD7E0; --bg:#EEF1F8; --card:#FFFFFF; --line:#DBE2F7; --soft:#F3F5FC; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+  .wrap{max-width:560px;margin:0 auto;padding:32px 16px 48px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .top{display:flex;justify-content:space-between;align-items:center;padding:20px 28px;border-bottom:1px solid #E4E9F7}
+  .logo{font-family:Archivo,Inter,sans-serif;font-weight:900;letter-spacing:4px;font-size:17px}
+  .top span{font-size:13px;color:var(--muted)}
+  .body{padding:32px 28px}
+  h1{font-family:Archivo,Inter,sans-serif;font-weight:800;font-size:26px;line-height:1.2}
+  .lead{color:var(--muted);margin-top:8px}
+  .big{display:flex;align-items:flex-end;gap:14px;margin-top:22px}
+  .big b{font-family:Archivo,Inter,sans-serif;font-weight:900;font-size:88px;line-height:.9;letter-spacing:-3px;color:var(--blue)}
+  .big span{font-size:15px;color:var(--muted);padding-bottom:8px}
+  .scale{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px;margin-top:18px}
+  .scale button{appearance:none;height:44px;border:1px solid #C9D2EE;border-radius:8px;background:#fff;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+  .scale button:hover{border-color:var(--blue)}
+  .scale button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px}
+  .q{margin-top:30px;padding-top:26px;border-top:1px solid #E4E9F7}
+  .q h2{font-size:17px;font-weight:700}
+  .q p.hint{font-size:13px;color:var(--muted);margin-top:4px}
+  .opts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+  .opts button{appearance:none;text-align:left;min-height:46px;padding:11px 14px;border:1px solid #C9D2EE;border-radius:10px;background:#fff;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer}
+  .opts button.on{border-color:var(--blue);background:#EAF0FF;font-weight:600}
+  .yn{display:flex;gap:8px;margin-top:14px}
+  .yn button{flex:1}
+  label{display:block;font-size:14px;font-weight:600;margin-top:18px}
+  textarea,input[type=text]{width:100%;margin-top:8px;padding:12px 14px;border:1px solid #C9D2EE;border-radius:10px;font:400 15px Inter,sans-serif;color:var(--ink);background:#fff}
+  textarea{min-height:96px;resize:vertical}
+  textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .send{appearance:none;margin-top:22px;width:100%;min-height:50px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:600 15px Inter,sans-serif;cursor:pointer}
+  .send[disabled]{opacity:.55;cursor:default}
+  .done{margin-top:26px;padding:18px 20px;border-radius:12px;background:var(--ink);color:#fff}
+  .done b{color:var(--teal)}
+  .err{margin-top:18px;padding:14px 16px;border-radius:10px;background:#FDECEC;color:#8A1C1C;font-size:14px}
+  .foot{text-align:center;font-size:11px;color:var(--muted);margin-top:18px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="card">
+    <div class="top"><div class="logo">OPERA</div><span id="ciclo"></span></div>
+    <div class="body">
+      <div id="carregar"><h1>Um momento…</h1><p class="lead">Estamos a registar a tua nota.</p></div>
+
+      <div id="invalido" hidden><h1>Este link já não está ativo</h1><p class="lead">Se quiseres dar-nos a tua opinião, responde ao email do resumo ou fala com a tua Gestora de Leads.</p></div>
+
+      <div id="conteudo" hidden>
+        <h1 id="titulo">Obrigado.</h1>
+        <p class="lead" id="sub">Registámos a tua nota.</p>
+        <div class="big" id="bloco-nota"><b id="nota">–</b><span>em 10 · podes mudar em baixo</span></div>
+        <div class="scale" id="escala" role="group" aria-label="Nota de 0 a 10"></div>
+        <div class="ends"><span>Nada provável</span><span>Muito provável</span></div>
+
+        <form class="q" id="perguntas" hidden>
+          <div id="q-valoriza" hidden>
+            <h2>O que mais valorizas?</h2>
+            <div class="opts" id="opts"></div>
+          </div>
+          <div id="q-texto" hidden>
+            <label for="comentario" id="lbl-comentario">O que faltou para ser um 10?</label>
+            <textarea id="comentario" maxlength="2000"></textarea>
+          </div>
+          <div id="q-ref" hidden>
+            <label for="referencia">Conheces alguém a quem a OPERA faria falta?</label>
+            <input type="text" id="referencia" maxlength="500" placeholder="Nome e contacto (opcional)">
+          </div>
+          <div id="q-chamada" hidden>
+            <label id="lbl-chamada">Queres que o Fábio te ligue?</label>
+            <div class="opts yn" role="group" aria-labelledby="lbl-chamada">
+              <button type="button" data-chamada="1">Sim, liguem-me</button>
+              <button type="button" data-chamada="0">Não é preciso</button>
+            </div>
+          </div>
+          <button class="send" type="submit" id="enviar">Enviar</button>
+        </form>
+
+        <div class="done" id="feito" hidden><b>Recebido.</b> Obrigado por nos ajudares a melhorar.</div>
+        <div class="err" id="erro" hidden role="alert">Não conseguimos guardar. Verifica a ligação e tenta outra vez.</div>
+      </div>
+    </div>
+  </div>
+  <p class="foot">OPERA-OS é uma marca da Grabbingstars, Lda</p>
+</main>
+<script>
+(function(){
+  var URL_SB = "https://tdxooskqhpncylwmakvv.supabase.co";
+  var KEY = "sb_publishable_6BhmqVMz6sQrNJQS7JF0UA_CU1Gq2nq";
+  var MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  var qs = new URLSearchParams(location.search);
+  var token = (qs.get("t") || "").trim();
+  var n0 = qs.get("n");
+  var nota = /^(10|[0-9])$/.test(n0 || "") ? +n0 : null;
+  var estado = { valoriza: null, chamada: null, tipo: "imobiliario" };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function rpc(fn, args){
+    return fetch(URL_SB + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(args)
+    }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); });
+  }
+  function mostrar(id, sim){ $(id).hidden = !sim; }
+  function invalido(){ mostrar("carregar", false); mostrar("invalido", true); }
+
+  function opcoes(){
+    var lista = [
+      estado.tipo === "setting" ? "Qualidade das reuniões agendadas" : "Qualidade das leads que recebo",
+      "Rapidez do contacto",
+      "Recuperação da minha base de dados",
+      "Comunicação com a minha Gestora de Leads",
+      "A plataforma OPERA Leads"
+    ];
+    var box = $("opts"); box.textContent = "";
+    lista.forEach(function(txt){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = txt;
+      b.setAttribute("aria-pressed", estado.valoriza === txt ? "true" : "false");
+      if (estado.valoriza === txt) b.className = "on";
+      b.addEventListener("click", function(){ estado.valoriza = txt; opcoes(); });
+      box.appendChild(b);
+    });
+  }
+
+  function desenhar(){
+    $("nota").textContent = nota == null ? "–" : nota;
+    var esc = $("escala"); esc.textContent = "";
+    for (var i = 0; i <= 10; i++) (function(v){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = v;
+      b.setAttribute("aria-pressed", v === nota ? "true" : "false");
+      if (v === nota) b.className = "on";
+      b.addEventListener("click", function(){ escolher(v); });
+      esc.appendChild(b);
+    })(i);
+    if (nota == null) {
+      $("titulo").textContent = "De 0 a 10, recomendavas a OPERA?";
+      $("sub").textContent = "Escolhe um número.";
+      mostrar("bloco-nota", false); mostrar("perguntas", false);
+      return;
+    }
+    mostrar("bloco-nota", true); mostrar("perguntas", true); mostrar("feito", false);
+    var alta = nota >= 9, baixa = nota <= 6;
+    mostrar("q-valoriza", alta); mostrar("q-ref", alta); mostrar("q-texto", !alta); mostrar("q-chamada", baixa);
+    $("lbl-comentario").textContent = baixa ? "O que não está a correr bem?" : "O que faltou para ser um 10?";
+    if (alta) opcoes();
+  }
+
+  function escolher(v){
+    mostrar("erro", false);
+    rpc("opera_nps_abrir", { p_token: token, p_nota: v }).then(function(d){
+      if (!d || d.expirado) return invalido();
+      nota = d.nota; desenhar();
+    }).catch(function(){ mostrar("erro", true); });
+  }
+
+  document.querySelectorAll("[data-chamada]").forEach(function(b){
+    b.addEventListener("click", function(){
+      estado.chamada = b.dataset.chamada === "1";
+      document.querySelectorAll("[data-chamada]").forEach(function(x){
+        var on = x === b; x.className = on ? "on" : ""; x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    });
+  });
+
+  $("perguntas").addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var btn = $("enviar"); btn.disabled = true; mostrar("erro", false);
+    rpc("opera_nps_detalhe", {
+      p_token: token,
+      p_valoriza: nota >= 9 ? estado.valoriza : null,
+      p_comentario: nota >= 9 ? null : $("comentario").value,
+      p_referencia: nota >= 9 ? $("referencia").value : null,
+      p_quer_chamada: nota <= 6 ? estado.chamada : null
+    }).then(function(ok){
+      btn.disabled = false;
+      if (!ok) { mostrar("erro", true); return; }
+      mostrar("perguntas", false); mostrar("feito", true);
+    }).catch(function(){ btn.disabled = false; mostrar("erro", true); });
+  });
+
+  if (!/^[0-9a-f-]{36}$/i.test(token)) { invalido(); return; }
+  rpc("opera_nps_abrir", { p_token: token, p_nota: nota }).then(function(d){
+    if (!d || d.expirado) return invalido();
+    estado.tipo = d.tipo || "imobiliario"; estado.valoriza = d.valoriza || null; nota = d.nota;
+    var p = (d.ciclo || "").split("-");
+    if (p.length === 2) $("ciclo").textContent = MESES[+p[1] - 1] + " de " + p[0];
+    $("titulo").textContent = "Obrigado" + (d.nome ? ", " + d.nome : "") + ".";
+    $("sub").textContent = "Registámos a tua nota.";
+    mostrar("carregar", false); mostrar("conteudo", true);
+    desenhar();
+  }).catch(function(){
+    mostrar("carregar", false); mostrar("conteudo", true); mostrar("erro", true); desenhar();
+  });
+})();
+</script>
+</body>
+</html>

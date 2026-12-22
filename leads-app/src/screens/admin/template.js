@@ -57,6 +57,7 @@ export const TEMPLATE = `
       ${ctile("em_atraso", "Pagamentos vencidos", "resumo", "em_atraso", "eur", `${t("resumo", "n_em_atraso", "int")} prestações por confirmar`, ' data-max="0"')}
       ${tile("Ocupação OPERA SA", "capacidade", "ocupacao_sa", "pct", `${t("capacidade", "slots_usados", "int")} de ${t("capacidade", "slots_disponiveis", "int")} slots`, ' data-max="0.85"')}
       <div class="op-tile"><div class="lbl">Time to Lead · semana atual</div><div class="val" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</div><div class="sub"><span data-source="ttl_semanal" data-field="pct_ttl_15" data-row="7" data-fmt="pct">—</span> contactadas em 15 min</div></div>
+      ${tile("Nota de recomendação · trimestre", "nps", "media_tri", "dec", `${t("nps", "respostas_tri", "int")} de ${t("nps", "enviados_tri", "int")} clientes responderam · meta 8`, ' data-min="8"')}
     </div>
     <div class="op-grid">
       <div class="op-card">
@@ -283,8 +284,15 @@ export const TEMPLATE = `
       ${tile("Ocupação OPERA BO hoje", "capacidade", "ocupacao_bo", "pct", `${t("capacidade", "clientes_bo", "int")} de ${t("capacidade", "capacidade_bo", "int")} clientes`, ' data-max="0.85"')}
       <div class="op-tile"><div class="lbl">Time to Lead · semana atual</div><div class="val" data-source="ttl_semanal" data-field="ttl_mediano_min" data-row="7" data-fmt="min" data-max="15">—</div><div class="sub">Mediana · objetivo 15 min</div></div>
       <div class="op-tile"><div class="lbl">Contactadas em 15 min</div><div class="val" data-source="ttl_semanal" data-field="pct_ttl_15" data-row="7" data-fmt="pct">—</div><div class="sub"><span data-source="ttl_semanal" data-field="leads_novas" data-row="7" data-fmt="int">—</span> leads novas esta semana</div></div>
+      ${tile("Nota de recomendação · trimestre", "nps", "media_tri", "dec", `NPS ${t("nps", "nps_tri", "dec")} · último mês ${t("nps", "media_mes", "dec")}`, ' data-min="8"')}
+      ${tile("Respostas à nota · trimestre", "nps", "taxa_resposta_tri", "pct", `${t("nps", "respostas_tri", "int")} de ${t("nps", "enviados_tri", "int")} clientes · meta 80%`, ' data-min="0.8"')}
     </div>
     <div class="op-card" style="margin-bottom:16px"><h2>Leads contactadas em 15 minutos, por semana</h2><p class="note">Últimas 8 semanas, leads novas de clientes (sem BD). Passa o rato para ver a mediana do Time to Lead.</p><div class="op-chart" id="ch-ttl"></div></div>
+    <div class="op-card" style="margin-bottom:16px">
+      <h2>Nota de recomendação · respostas</h2>
+      <p class="note">De 0 a 10, pedida no email de resumo mensal. ${t("nps", "detratores_30d", "int")} nota(s) de 0 a 6 nos últimos 30 dias.</p>
+      <div class="op-table-wrap"><table class="op-table" id="tb-nps">${th([["Cliente"], ["Mês"], ["Nota", 1], ["Respondeu"], ["Valoriza"], ["Comentário"], ["Referência"], ["Pede chamada"]])}</table></div>
+    </div>
     <div class="op-card">
       <h2>Por cliente · período escolhido</h2>
       <p class="note">Carga em slots: o maior entre 1 e as leads trabalhadas por dia a dividir por 25. Tarefas atrasadas são as de hoje.</p>
@@ -299,6 +307,7 @@ export const TEMPLATE = `
       <p class="note">Tudo vem do OPERA OS em direto e é calculado no servidor (função opera_admin_dados).</p>
       <dl class="op-defs">
         <dt>Contrato</dt><dd>Criado automaticamente quando uma lead do cliente OPERA passa para Closed, Em Onboarding ou Entrega de serviço. Lê os campos Serviço, Modalidade, Valor, Início e Plano da qualificação da lead. Sem Valor, usa o preço de tabela. Sem Serviço ou Modalidade, fica por completar. O vendedor é quem passou a lead para Closed (podes mudar em Pagamentos e contratos).</dd>
+        <dt>Nota de recomendação</dt><dd>Cada cliente recebe no email de resumo mensal a pergunta "De 0 a 10, recomendavas a OPERA?". A média do trimestre conta os pedidos enviados desde o início do trimestre atual. NPS = percentagem de notas 9 e 10 menos a percentagem de notas de 0 a 6. A meta é média de 8 ou mais com resposta de 80% dos clientes.</dd>
         <dt>Pipeline</dt><dd>Clientes já fechados (leads da OPERA em Closed ou Em Onboarding) que ainda não estão em Entrega de serviço. MRR a entrar = valor de cada contrato a dividir pelos meses. MRR com pipeline = MRR de hoje mais o MRR a entrar; a margem com pipeline usa os custos mensais de hoje.</dd>
         <dt>Renovação assumida</dt><dd>Todos os packs são tratados como se renovassem ao mesmo valor no fim. As exceções são os serviços únicos, os packs marcados como "não renovou" e os clientes que passaram a Serviço terminado. Os serviços únicos contam na receita do P&amp;L e como cliente ativo enquanto duram, mas não no MRR.</dd>
         <dt>PIF e mensal</dt><dd>PIF é o pack pago de uma vez (1 prestação no arranque). Mensal é o pack fracionado (várias prestações).</dd>

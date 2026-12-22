@@ -630,6 +630,11 @@ export function mountDashboard(el, { load, nivel, onOpenLead, pages = {} }) {
       [["cliente", "txt"], ["leads_novas_30d", "int"], ["ttl_mediano_min", "min", (v) => (v == null ? null : v <= 15 ? "op-good" : "op-bad")], ["pct_ttl_15", "pct"], ["chamadas_30d", "int"], ["taxa_atendimento", "pct"],
         ["recuperadas_30d", "int"], ["tarefas_atrasadas", "int"], ["leads_trabalhadas_dia", "dec"], ["carga_slots", "dec"]]);
 
+    const np = dataOf("nps_respostas");
+    if (np.status === "ok") table("tb-nps", np.data,
+      [["cliente", "txt"], ["ciclo", "mes"], ["nota", "int", (v) => (v == null ? null : v >= 9 ? "op-good" : v <= 6 ? "op-bad" : null)], ["respondido", "txt"],
+        ["valoriza", "txt"], ["comentario", "txt"], ["referencia", "txt"], ["quer_chamada", "txt", (v) => (v ? "op-bad" : null)]]);
+
     legend("lg-funil", [["R1", C[0]], ["R2", C[1]], ["Fechos", C[2]]]);
     const fs = dataOf("funil_semanal");
     if (visible("ch-funil")) {
