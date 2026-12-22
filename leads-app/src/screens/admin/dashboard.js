@@ -43,7 +43,7 @@ const fmtMin = (v) => (v < 60 ? Math.round(v) + " min"
 const F = {
   eur: (v) => eur.format(v), pct: (v) => pctF.format(v), int: (v) => Math.round(v).toLocaleString("pt-PT"),
   dec: (v) => v.toLocaleString("pt-PT", { maximumFractionDigits: 1 }), min: fmtMin,
-  date: (v) => `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`, txt: (v) => String(v),
+  date: (v) => `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`, txt: (v) => String(v), mes: fmtMes,
   ratio: (v) => v.toLocaleString("pt-PT", { maximumFractionDigits: 1 }) + " : 1",
   pct1: (v) => v.toLocaleString("pt-PT", { style: "percent", maximumFractionDigits: 1 }),
 };
