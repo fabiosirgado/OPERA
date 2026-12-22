@@ -212,7 +212,7 @@ begin
   perform pg_temp.ok((select estado from public.matches where id = m) = 'expirado', 'sem resposta em 72 horas: expira');
 
   -- Investidor com SA: as casas que lhe chegam cruzam com o que procura e, se não quiser, passa a referência
-  perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72, 500, 100);
+  perform pg_temp.como('op'); perform public.match_config_guardar(true, 5, 72);
   insert into public.leads (id, client_id, name, phone, stage_id, qualification, entry_stage)
   values (pg_temp.i('casa_i'), pg_temp.i('I'), 'Proprietária do Investidor', '910000009', (select id from public.lead_stages where key = 'qualificada'), '{"Objetivo":"Proprietário"}', 'bd');
   perform pg_temp.como('ui');
@@ -239,7 +239,7 @@ begin
   perform pg_temp.falha(format('select public.match_referencia_responder(%L, true)', m), 'Esta referência já não%', 'só um consultor fica com ela');
   perform pg_temp.como('op');
   v := public.match_painel();
-  perform pg_temp.ok((v ->> 'receita_match')::numeric >= 500 and (v -> 'referencias' ->> 'valor')::numeric >= 100, 'o painel mostra a receita do Match e das referências');
+  perform pg_temp.ok((v ->> 'receita_match')::numeric >= 500 and (v -> 'referencias' ->> 'aceites')::int >= 1 and (v -> 'referencias' ->> 'valor')::numeric = 0, 'o painel mostra a receita do Match e as referências sem valor');
 
   -- Fim do acesso
   perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"completo","valido_ate":"2020-01-01"}');
