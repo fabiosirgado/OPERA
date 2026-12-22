@@ -203,17 +203,19 @@ export function useResponder(onFeito) {
 }
 
 // Conversa entre os dois consultores. sugestao: outro match para a mesma lead.
-export function ConversaMatch({ m, clientId, opera, onChanged, sugestao, onSugestao, onOpenLead, inteira }) {
+export function ConversaMatch({ m, privada, onChanged, sugestao, onSugestao, onOpenLead, inteira }) {
   const [msgs, setMsgs] = useState(null);
   const [texto, setTexto] = useState("");
   const [run, busy] = useAction();
   const box = useRef(null);
-  const load = useCallback(() => matchMensagens(m.id, clientId).then(setMsgs), [m.id, clientId]);
+  const load = useCallback(() => matchMensagens(m.id).then(setMsgs), [m.id]);
+  // Em "Ver como o cliente", a equipa vê o ecrã mas nunca as mensagens.
   useEffect(() => {
+    if (privada) return undefined;
     run(load);
     const t = setInterval(() => document.visibilityState === "visible" && load().catch(() => {}), 15000);
     return () => clearInterval(t);
-  }, [load, run]);
+  }, [load, run, privada]);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [msgs, sugestao]);
   const enviar = (e) => {
     e.preventDefault();
@@ -226,13 +228,14 @@ export function ConversaMatch({ m, clientId, opera, onChanged, sugestao, onSuges
       {!inteira && <h3>Conversa</h3>}
       <div className="mmsgs" ref={box} role="log">
         {inteira && <button type="button" className="mctx" disabled={!eu.lead_id} onClick={() => onOpenLead(eu.lead_id)}>
-          <small>Match aceite {quando(m.aceite_em)}{eu.lead_id ? (opera ? ". Abrir a lead" : ". Abrir a tua lead") : ""}</small><b>{eu.lado === "oferta" ? tituloDe(eu) : `${eu.nome} ${tituloDe(eu).replace("Procura", "procura")}`}</b><span>{precoFrase(eu)}. {eu.lado === "oferta" ? `O comprador é de ${nome}.` : `A casa é de ${nome}.`}</span></button>}
-        {msgs && !msgs.length && <span className="sub">{opera ? "Ainda não escreveram aqui." : "Ainda sem mensagens. Um olá chega para começar."}</span>}
+          <small>Match aceite {quando(m.aceite_em)}{eu.lead_id ? ". Abrir a tua lead" : ""}</small><b>{eu.lado === "oferta" ? tituloDe(eu) : `${eu.nome} ${tituloDe(eu).replace("Procura", "procura")}`}</b><span>{precoFrase(eu)}. {eu.lado === "oferta" ? `O comprador é de ${nome}.` : `A casa é de ${nome}.`}</span></button>}
+        {msgs && !msgs.length && <span className="sub">Ainda sem mensagens. Um olá chega para começar.</span>}
+        {privada && <span className="sub">As mensagens são privadas: só os dois consultores as veem.</span>}
         {(msgs || []).map((x) => <div key={x.id} className={`mmsg ${x.minha ? "minha" : ""}`}><small><b>{primeiroNome(x.autor)}</b> {fmtWhen(x.criado_em)}</small>{x.texto}</div>)}
         {sugestao && <button type="button" className="mmaisum" onClick={() => onSugestao(sugestao.id)}><span className="mma"><Arte c={sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta} /></span>
           <span><b>A OPERA encontrou mais um</b><span>{tituloDe(sugestao.meu_lado === "oferta" ? sugestao.procura : sugestao.oferta)}. Encaixa com {eu.nome}.</span><span className="mver2">Ver cartão <Ic n="seta" s={18} /></span></span></button>}
       </div>
-      {!opera && (
+      {!privada && (
         <form onSubmit={enviar}>
           <input aria-label="Mensagem" value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)} placeholder={nome ? `Escreve a ${nome}` : "Escrever mensagem"} />
           <button type="submit" className="btn primary" aria-label="Enviar" disabled={busy || !texto.trim()}><span className="mtxt">Enviar</span><Ic n="seta" s={20} /></button>
@@ -325,7 +328,7 @@ export function MatchModal({ id, clientId = null, opera, onClose, onOpenLead, on
           </div>
         )}
         {aceite && !opera && <Seguimento m={m} onFeito={(r) => { setM(r); onChanged?.(); }} />}
-        {aceite && m.ambito === "rede" && onFalar && <button type="button" className="btn primary mfalar" onClick={() => onFalar(m.id)}><Ic n="conversa" s={20} />{opera ? "Ver a conversa" : `Falar com ${primeiroNome(t?.nome)}`}{m.por_ler > 0 && !opera && <span className="ubadge">{m.por_ler}</span>}</button>}
+        {aceite && m.ambito === "rede" && !opera && onFalar && <button type="button" className="btn primary mfalar" onClick={() => onFalar(m.id)}><Ic n="conversa" s={20} />{`Falar com ${primeiroNome(t?.nome)}`}{m.por_ler > 0 && <span className="ubadge">{m.por_ler}</span>}</button>}
         {!opera && m.estado === "sugerido" && (m.eu_disse_sim
           ? <div className="banner blue">Já disseste que sim. O outro lado tem {faltam(m.expira_em)} para responder.
             <button type="button" className="link" style={{ marginLeft: 10 }} disabled={busy} onClick={() => passar(m)}>Retirar o sim</button></div>
