@@ -68,6 +68,7 @@
         <form class="q" id="perguntas" hidden>
           <div id="q-valoriza" hidden>
             <h2>O que mais valorizas?</h2>
+            <p class="hint">Podes escolher mais do que uma.</p>
             <div class="opts" id="opts"></div>
           </div>
           <div id="q-texto" hidden>
@@ -104,7 +105,7 @@
   var token = (qs.get("t") || "").trim();
   var n0 = qs.get("n");
   var nota = /^(10|[0-9])$/.test(n0 || "") ? +n0 : null;
-  var estado = { valoriza: null, chamada: null, tipo: "imobiliario" };
+  var estado = { valoriza: [], chamada: null, tipo: "imobiliario" };
   var $ = function(id){ return document.getElementById(id); };
 
   function rpc(fn, args){
@@ -128,9 +129,14 @@
     var box = $("opts"); box.textContent = "";
     lista.forEach(function(txt){
       var b = document.createElement("button"); b.type = "button"; b.textContent = txt;
-      b.setAttribute("aria-pressed", estado.valoriza === txt ? "true" : "false");
-      if (estado.valoriza === txt) b.className = "on";
-      b.addEventListener("click", function(){ estado.valoriza = txt; opcoes(); });
+      var on = estado.valoriza.indexOf(txt) >= 0;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (on) b.className = "on";
+      b.addEventListener("click", function(){
+        var i = estado.valoriza.indexOf(txt);
+        if (i >= 0) estado.valoriza.splice(i, 1); else estado.valoriza.push(txt);
+        opcoes();
+      });
       box.appendChild(b);
     });
   }
@@ -153,8 +159,8 @@
     }
     mostrar("bloco-nota", true); mostrar("perguntas", true); mostrar("feito", false);
     var alta = nota >= 9, baixa = nota <= 6;
-    mostrar("q-valoriza", alta); mostrar("q-ref", alta); mostrar("q-texto", !alta); mostrar("q-chamada", baixa);
-    $("lbl-comentario").textContent = baixa ? "O que não está a correr bem?" : "O que faltou para ser um 10?";
+    mostrar("q-valoriza", alta); mostrar("q-ref", alta); mostrar("q-texto", true); mostrar("q-chamada", baixa);
+    $("lbl-comentario").textContent = baixa ? "O que não está a correr bem?" : alta ? "Queres acrescentar alguma coisa? (opcional)" : "O que faltou para ser um 10?";
     if (alta) opcoes();
   }
 
@@ -180,8 +186,8 @@
     var btn = $("enviar"); btn.disabled = true; mostrar("erro", false);
     rpc("opera_nps_detalhe", {
       p_token: token,
-      p_valoriza: nota >= 9 ? estado.valoriza : null,
-      p_comentario: nota >= 9 ? null : $("comentario").value,
+      p_valoriza: nota >= 9 ? estado.valoriza.join("; ") : null,
+      p_comentario: $("comentario").value,
       p_referencia: nota >= 9 ? $("referencia").value : null,
       p_quer_chamada: nota <= 6 ? estado.chamada : null
     }).then(function(ok){
@@ -194,7 +200,7 @@
   if (!/^[0-9a-f-]{36}$/i.test(token)) { invalido(); return; }
   rpc("opera_nps_abrir", { p_token: token, p_nota: nota }).then(function(d){
     if (!d || d.expirado) return invalido();
-    estado.tipo = d.tipo || "imobiliario"; estado.valoriza = d.valoriza || null; nota = d.nota;
+    estado.tipo = d.tipo || "imobiliario"; estado.valoriza = d.valoriza ? d.valoriza.split("; ") : []; nota = d.nota;
     var p = (d.ciclo || "").split("-");
     if (p.length === 2) $("ciclo").textContent = MESES[+p[1] - 1] + " de " + p[0];
     $("titulo").textContent = "Obrigado" + (d.nome ? ", " + d.nome : "") + ".";
