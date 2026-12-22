@@ -26,7 +26,7 @@ export const carteiraApagar = (id, client = null) => rpc("match_carteira_apagar"
 export const matchEmFalta = (client = null) => rpc("match_em_falta", { p_client: client });
 export const matchPainel = (de = null, ate = null) => rpc("match_painel", { p_de: de, p_ate: ate });
 export const matchClienteDefinir = (c) => rpc("match_cliente_definir", { p_client: c.id, p: {
-  ativo: c.ativo, tipo: c.tipo, rede: c.rede, acesso: c.acesso, mensalidade: c.mensalidade, valido_ate: c.valido_ate, recebe_referencias: c.recebe_referencias, zonas_texto: c.zonas_texto,
+  ativo: c.ativo, em_revisao: c.em_revisao, tipo: c.tipo, rede: c.rede, acesso: c.acesso, mensalidade: c.mensalidade, valido_ate: c.valido_ate, recebe_referencias: c.recebe_referencias, zonas_texto: c.zonas_texto,
 } });
 export const matchConfigGuardar = (c) => rpc("match_config_guardar", { p_rede: c.rede_ligada, p_limite: c.limite_diario, p_horas: c.horas_resposta, p_match_valor: c.match_investidor_valor, p_referencia_valor: c.referencia_valor });
 

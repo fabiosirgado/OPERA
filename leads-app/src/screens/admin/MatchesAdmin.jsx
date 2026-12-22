@@ -60,7 +60,7 @@ function Painel({ onOpenMatch }) {
       <div className="panel"><h3>Clientes</h3><div className="tbl"><table><thead><tr><th>Cliente</th><th>Tipo</th><th>Match</th><th>Rede</th><th>Referências</th><th className="n">Casas</th><th className="n">Procuras</th><th className="n">Por responder</th><th className="n">Aceites</th><th><span className="vh">Editar</span></th></tr></thead>
         <tbody>{d.clientes.map((c) => <tr key={c.id}><td>{c.nome}</td>
           <td>{c.ativo ? (c.tipo === "investidor" ? "Investidor" : "Consultor") : ""}</td>
-          <td>{!c.ativo ? "Desligado" : c.tipo === "consultor" ? "Ligado" : c.com_acesso ? `${euros(c.mensalidade)}/mês${c.valido_ate ? ` até ${fmtDate(c.valido_ate)}` : ""}` : c.acesso === "completo" ? "Acabou" : "Só amostra"}</td>
+          <td>{!c.ativo ? "Desligado" : c.em_revisao ? "Em revisão" : c.tipo === "consultor" ? "Ligado" : c.com_acesso ? `${euros(c.mensalidade)}/mês${c.valido_ate ? ` até ${fmtDate(c.valido_ate)}` : ""}` : c.acesso === "completo" ? "Acabou" : "Só amostra"}</td>
           <td>{c.ativo && c.rede ? "Sim" : "Não"}</td><td>{c.recebe_referencias ? c.zonas_texto : c.tipo === "investidor" && c.ativo ? "Passa" : "Não"}</td>
           <td className="n">{c.ofertas}</td><td className="n">{c.procuras}</td><td className="n">{c.por_ver}</td><td className="n">{c.aceites}</td><td><button type="button" className="link" onClick={() => setEdit({ ...c, mensalidade: c.mensalidade ?? d.config.match_investidor_valor, valido_ate: c.valido_ate ?? "", zonas_texto: c.zonas_texto ?? "" })}>Editar</button></td></tr>)}</tbody></table></div></div>
       <div className="panel mph"><div><h3>Rede OPERA {d.config.rede_ligada ? "ligada" : "desligada"}</h3><p className="sub">{d.config.limite_diario} cartões por dia e {d.config.horas_resposta} horas para responder. {d.repetidas > 0 && `Pares bloqueados porque os dois clientes já têm a mesma pessoa: ${d.repetidas}.`}</p></div>
@@ -72,6 +72,7 @@ function Painel({ onOpenMatch }) {
         <button type="button" className="btn" disabled={busy} onClick={lerNotas}>{ler != null ? `A ler, faltam ${ler}` : "Ler as notas"}</button></div>
       {edit && <Modal title={edit.nome} onClose={() => setEdit(null)}><form className="mform" onSubmit={guardar}>
         <label className="radio"><input type="checkbox" checked={edit.ativo} onChange={(e) => setEdit({ ...edit, ativo: e.target.checked, rede: e.target.checked && edit.rede })} />Matches ligados</label>
+        {edit.ativo && <label className="f">Quem vê<select value={edit.em_revisao ? "opera" : "cliente"} onChange={(e) => setEdit({ ...edit, em_revisao: e.target.value === "opera" })}><option value="opera">Só a OPERA (em revisão)</option><option value="cliente">OPERA e cliente</option></select></label>}
         <label className="f">Tipo de cliente<select value={edit.tipo} onChange={set("tipo")}><option value="consultor">Consultor</option><option value="investidor">Investidor (SA + Match)</option></select></label>
         <label className="radio"><input type="checkbox" checked={edit.rede} disabled={!edit.ativo} onChange={set("rede")} />Aceitou a Rede OPERA por escrito</label>
         {edit.tipo === "investidor" ? <>

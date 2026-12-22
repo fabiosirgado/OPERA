@@ -26,12 +26,13 @@ Junta quem tem casa com quem a procura: na base de cada cliente, entre clientes 
 - **Investidor:** é um cliente SA do tipo investidor que paga o Match à parte (500 € por mês por defeito, `match_config.match_investidor_valor`). O que procura fica em Matches; nas leads dele só conta a casa. O consultor vê "Comprador direto". Sem Match pago vê só quantas casas encaixam.
 - **Referências:** o investidor pode passar à rede um proprietário que não lhe interessa, com a autorização dele registada. Só chega a consultores com as referências ligadas e na zona certa. O primeiro a aceitar fica com a lead na base e com um valor fixo a faturar (`match_config.referencia_valor`), haja ou não negócio. A fatura não é automática. Os valores do Match e das referências só aparecem no Dashboard Admin: o servidor não os entrega aos clientes, por isso têm de estar no contrato.
 - **Pessoa repetida:** se os dois clientes já têm o mesmo telefone na base, o par fica bloqueado e só a OPERA vê quantos são.
+- **Em revisão:** todos os clientes começam assim. Os matches correm e a OPERA vê-os, mas o cliente não vê nem recebe nada até se escolher "OPERA e cliente" no Dashboard Admin.
 - **Tabelas fechadas:** não têm políticas de propósito. Só as funções `match_*` leem e escrevem.
 - A rede precisa de duas coisas ligadas: `match_config.rede_ligada` (geral) e `match_clientes.rede` (cada cliente).
 
 ## Passagem à produção
 
-1. Aplicar as quatro migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
+1. Aplicar as cinco migrações. Nada aparece aos clientes: nenhum nasce com os matches ligados e a rede nasce desligada.
 2. Publicar a função nova `leads-matches`, depois o site.
 3. No Dashboard Admin, separador Matches: ligar um cliente; a leitura das notas começa sozinha (ou no botão).
 4. Rever com esse cliente uma amostra dos matches antes de ligar os outros.

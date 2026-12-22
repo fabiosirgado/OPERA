@@ -43,13 +43,25 @@ begin
 
   -- Ligar clientes
   perform pg_temp.como('ua');
+  perform pg_temp.ok(public.match_perfis_lead(pg_temp.i('casa_a')) is null and not (public.match_estado() ->> 'ativo')::boolean, 'matches desligados: a ficha e o menu do cliente não mudam');
   perform pg_temp.falha(format('select public.match_cliente_definir(%L, ''{}'')', pg_temp.i('A')), 'Só um administrador%', 'cliente não liga os matches sozinho');
   perform pg_temp.como('op');
-  perform public.match_cliente_definir(pg_temp.i('A'), '{"ativo":true,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas, Loures"}');
-  perform public.match_cliente_definir(pg_temp.i('B'), '{"ativo":true,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas"}');
-  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"amostra"}');
+  perform public.match_cliente_definir(pg_temp.i('A'), '{"ativo":true,"em_revisao":false,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas, Loures"}');
+  perform public.match_cliente_definir(pg_temp.i('B'), '{"ativo":true,"em_revisao":false,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas"}');
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"amostra"}');
   perform public.match_config_guardar(false, 5, 72);
 
+  -- Em revisão: a OPERA vê, o cliente não vê nem recebe nada
+  perform public.match_cliente_definir(pg_temp.i('A'), '{"ativo":true,"tipo":"consultor","rede":true}');
+  perform public.match_ia_guardar(pg_temp.i('casa_a'), '{"oferta":{"zonas_texto":"Ramada","tipo":"apartamento","quartos_min":3,"preco":300000}}');
+  perform public.match_ia_guardar(pg_temp.i('comp_a'), '{"procura":{"zonas_texto":"Odivelas","tipo":"apartamento","quartos_min":3,"preco":310000}}');
+  perform pg_temp.ok(jsonb_array_length(public.match_lista('base', pg_temp.i('A'))) = 1, 'em revisão: a OPERA vê os matches');
+  perform pg_temp.como('ua');
+  perform pg_temp.ok(not (public.match_estado() ->> 'ativo')::boolean and public.match_lista('base') = '[]' and public.match_perfis_lead(pg_temp.i('casa_a')) is null, 'em revisão: o cliente não vê nada');
+  perform pg_temp.falha(format('select public.match_perfil_lead_guardar(%L, ''oferta'', ''{}'')', pg_temp.i('casa_a')), 'Os matches não estão ligados%', 'em revisão: nem escreve');
+  perform pg_temp.ok(not exists (select 1 from public.match_avisos where user_id in (pg_temp.i('ua'), pg_temp.i('ua2'))), 'em revisão: não recebe avisos');
+  perform pg_temp.como('op');
+  perform public.match_cliente_definir(pg_temp.i('A'), '{"ativo":true,"em_revisao":false,"tipo":"consultor","rede":true,"recebe_referencias":true,"zonas_texto":"Odivelas, Loures"}');
   perform pg_temp.como('ua');
   perform public.match_perfil_lead_guardar(pg_temp.i('casa_a'), 'oferta', '{"zonas_texto":"Ramada, Odivelas","tipo":"apartamento","quartos_min":3,"preco":300000,"extras":["garagem"]}');
   perform public.match_perfil_lead_guardar(pg_temp.i('comp_a'), 'procura', '{"zonas_texto":"Odivelas","tipo":"apartamento","quartos_min":3,"preco":310000,"extras":["Garagem"]}');
@@ -82,7 +94,7 @@ begin
   perform pg_temp.ok((v ->> 'amostra')::int = 1 and not (v ->> 'acesso')::boolean, 'sem Match o investidor vê só quantas casas encaixam');
   perform pg_temp.ok(not exists (select 1 from public.matches where direto and client_procura = pg_temp.i('I')), 'e os consultores não recebem um comprador que não pode responder');
   perform pg_temp.como('op');
-  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"completo"}');
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"completo"}');
   perform pg_temp.ok((select mensalidade from public.match_clientes where client_id = pg_temp.i('I')) = 500, 'o Match do investidor fica a 500 € por mês');
 
   -- Ligar a rede
@@ -197,7 +209,7 @@ begin
   perform pg_temp.ok((v ->> 'receita_match')::numeric >= 500 and (v -> 'referencias' ->> 'valor')::numeric >= 100, 'o painel mostra a receita do Match e das referências');
 
   -- Fim do acesso
-  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"tipo":"investidor","rede":true,"acesso":"completo","valido_ate":"2020-01-01"}');
+  perform public.match_cliente_definir(pg_temp.i('I'), '{"ativo":true,"em_revisao":false,"tipo":"investidor","rede":true,"acesso":"completo","valido_ate":"2020-01-01"}');
   perform pg_temp.como('ui');
   perform pg_temp.ok(public.match_lista('rede') = '[]' and public.match_lista('base') = '[]' and (public.match_estado() ->> 'amostra')::int >= 0, 'Match acabado: volta à amostra');
   perform pg_temp.ok(not exists (select 1 from public.matches where direto and estado = 'sugerido' and client_procura = pg_temp.i('I')), 'e sai dos cartões dos consultores');
