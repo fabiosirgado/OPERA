@@ -12,6 +12,7 @@
 // A nota da chamada que o cliente vê é escrita pelo Claude a partir da transcrição, como se fosse o gestor do cliente:
 // um diagnóstico de qualificação detalhado, sem a transcrição. A transcrição fica só para a equipa OPERA.
 // Com a nota vêm os campos de qualificação ouvidos na chamada; a lead só recebe os que ainda estão vazios.
+// No setting, a chamada é feita em nome do cliente: a nota nunca fala da OPERA.
 //
 // Segredos (Supabase, Edge Functions): CLOUDTALK_API_KEY_ID, CLOUDTALK_API_KEY_SECRET, CLOUDTALK_WEBHOOK_SECRET.
 // Opcional: ANTHROPIC_API_KEY (sem ela, a nota fica com o resumo curto da CloudTalk).
@@ -312,11 +313,13 @@ async function readOldNotes() {
 
 // Setting B2B: o resultado do trabalho é uma reunião comercial agendada. Nada de imóveis; os campos de qualificação
 // são os do cliente (clients.qual_fields) e vão no pedido, com o formato da resposta feito a partir deles.
-const NOTE_SYSTEM_SETTING = `Escreves notas de chamadas para o OPERA Leads, o sistema onde a OPERA (a equipa que contacta leads de empresas, as qualifica e agenda reuniões comerciais para os seus clientes) regista o trabalho feito com cada lead.
+// A chamada é feita em nome do cliente: para a lead, quem liga é da equipa do cliente. A OPERA nunca aparece na nota.
+const NOTE_SYSTEM_SETTING = `Escreves notas de chamadas de setting: quem liga contacta leads em nome de um cliente, qualifica-as e agenda reuniões comerciais para esse cliente.
 
-Recebes a transcrição de uma chamada feita pelo gestor da OPERA a uma lead de um cliente, os dados que já existem sobre a lead e os critérios de qualificação desse cliente. Escreve a nota que esse gestor escreveria no histórico logo a seguir à chamada: na primeira pessoa, em português de Portugal, com um tom profissional e direto, como quem passa a um colega tudo o que apurou. Não é uma transcrição nem um resumo genérico: é um diagnóstico de qualificação para uma reunião comercial, completo e útil a quem vai fazer a reunião. Quem a lê é a equipa OPERA e o cliente (quem vai fazer a reunião).
+Recebes a transcrição de uma chamada feita a uma lead do cliente, os dados que já existem sobre a lead e os critérios de qualificação desse cliente. Escreve a nota que quem ligou escreveria no histórico logo a seguir à chamada: na primeira pessoa, em português de Portugal, com um tom profissional e direto, como quem passa a um colega tudo o que apurou. Não é uma transcrição nem um resumo genérico: é um diagnóstico de qualificação para uma reunião comercial, completo e útil a quem vai fazer a reunião. Quem a lê é o cliente (quem vai fazer a reunião) e a sua equipa.
 
 Regras:
+A chamada é feita em nome do cliente: para a lead, quem ligou faz parte da equipa do cliente. Nunca menciones a OPERA nem nenhuma empresa intermediária. Quando falares da empresa de quem ligou, do seu serviço, material, proposta ou equipa, usa o nome do cliente (ou "nós").
 Usa só o que foi dito na chamada ou consta dos dados da lead. Nunca inventes nem deduzas valores, datas, nomes, cargos ou empresas; quando um ponto não foi falado, escreve "não falado".
 Escreve números, valores, prazos, nomes e datas exatamente como foram ditos.
 Não cites a conversa palavra a palavra, não incluas a transcrição e nunca a menciones (nem a gravação): escreves como quem esteve na chamada.
@@ -428,17 +431,21 @@ async function writeAiNote(callId: string, force = false) {
   const { data: call } = await admin.from("lead_events").select("created_at,meta").eq("type", "call")
     .eq("meta->>call_id", callId).limit(1).maybeSingle();
 
-  const gestor = manager?.full_name ?? "o gestor da OPERA";
+  // No setting, quem liga fala em nome do cliente: o contexto não fala da OPERA, para a nota também não falar.
+  const gestor = manager?.full_name ?? (setting ? "quem ligou" : "o gestor da OPERA");
   const qual = Object.entries((lead.qualification ?? {}) as Record<string, string>).map(([k, v]) => `${k}: ${v}`).join("\n");
+  const incoming = (call?.meta as Obj | undefined)?.direction === "incoming";
   const context = [
-    `Gestor da OPERA que fez a chamada: ${gestor}`,
-    `Cliente da OPERA (quem vai acompanhar a lead): ${client?.name ?? ""}`,
+    setting ? `Quem fez a chamada, em nome do cliente: ${gestor}` : `Gestor da OPERA que fez a chamada: ${gestor}`,
+    setting ? `Cliente (em nome de quem foi feita a chamada e quem vai fazer a reunião): ${client?.name ?? ""}`
+      : `Cliente da OPERA (quem vai acompanhar a lead): ${client?.name ?? ""}`,
     `Lead: ${lead.name}`,
     lead.interest ? `Interesse registado: ${lead.interest}` : "",
     lead.source ? `Origem: ${lead.source}` : "",
     `Chamada: ${call?.created_at ?? ""}, ${(call?.meta as Obj | undefined)?.duration_s ?? "?"} segundos de conversa`,
-    (call?.meta as Obj | undefined)?.direction === "incoming"
-      ? `Chamada recebida: foi a lead que ligou para a OPERA (${gestor} atendeu).` : "",
+    incoming
+      ? (setting ? `Chamada recebida: foi a lead que ligou de volta (${gestor} atendeu).`
+        : `Chamada recebida: foi a lead que ligou para a OPERA (${gestor} atendeu).`) : "",
     qual ? `Qualificação já registada:\n${qual}` : "",
     setting && campos.length ? `Critérios de qualificação do cliente, por esta ordem:\n${campos.map((c) => `${c.key}${c.type === "sim_nao" ? " (sim ou não)" : c.type === "escolha" && c.options?.length ? ` (uma de: ${c.options.join(", ")})` : ""}`).join("\n")}` : "",
     form?.body ? `Respostas do formulário:\n${form.body}` : "",
@@ -737,3 +744,4 @@ Deno.serve(async (req) => {
       ? message : "Erro no servidor. Tenta outra vez.", 502);
   }
 });
+
