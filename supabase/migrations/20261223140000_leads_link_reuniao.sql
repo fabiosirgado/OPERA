@@ -1,7 +1,5 @@
--- 1) Link da reunião: a agenda do cliente (GoHighLevel, Google) avisa a função leads-agenda e o link de entrada na
+-- Link da reunião: a agenda do cliente (GoHighLevel, Google) avisa a função leads-agenda e o link de entrada na
 --    reunião fica sozinho na lead. Pode chegar antes ou depois de o gestor registar a reunião no Leads.
--- 2) Aviso à administração quando o servidor fica bloqueado.
--- 3) search_path fixo nas cinco funções que ainda não o tinham.
 
 create table if not exists private.reuniao_tokens (
   client_id uuid primary key references public.clients(id) on delete cascade,
@@ -91,33 +89,3 @@ begin
 end $$;
 revoke all on function public.leads_reuniao_link_receber(text, text, text, text, timestamptz) from public, anon, authenticated;
 grant execute on function public.leads_reuniao_link_receber(text, text, text, text, timestamptz) to service_role;
-
--- Aviso de lentidão: quando o servidor bloqueia, as tarefas automáticas não conseguem arrancar. Duas falhas dessas em
--- 6 minutos avisam a administração no telemóvel, no máximo uma vez por hora.
-create or replace function private.leads_alerta_lentidao() returns integer
-language plpgsql security definer set search_path to '' as $$
-declare v_n integer; v_ult timestamptz;
-begin
-  select count(*) into v_n
-    from (select status, return_message, start_time from cron.job_run_details order by runid desc limit 200) d
-   where d.start_time > now() - interval '6 minutes' and d.status = 'failed' and d.return_message ilike '%startup timeout%';
-  if v_n < 2 then return 0; end if;
-  select value::timestamptz into v_ult from private.leads_config where key = 'alerta_lentidao_em';
-  if v_ult > now() - interval '1 hour' then return 0; end if;
-  insert into private.leads_config (key, value) values ('alerta_lentidao_em', now()::text)
-  on conflict (key) do update set value = excluded.value;
-  return private.leads_push(array(select p.id from public.profiles p where p.leads_role = 'admin' and p.leads_status = 'ativo'),
-    'O Leads está lento', 'O servidor esteve bloqueado nos últimos minutos.', private.leads_app_link('lento=1'), 'leads-lento');
-end $$;
-revoke all on function private.leads_alerta_lentidao() from public, anon, authenticated;
-select cron.schedule('leads-alerta-lentidao', '2-59/5 * * * *', 'select private.leads_alerta_lentidao()');
-
--- O projeto de testes não tem todas estas funções: só se mexe nas que existem.
-do $$
-declare f text;
-begin
-  foreach f in array array['public.opera_preco_tabela(text, integer)', 'public.opera_q(jsonb, text)', 'public.equipa_notify_emails()',
-                           'public.opera_ler_plano(text)', 'public.opera_contratos_fecho_inicio()'] loop
-    if to_regprocedure(f) is not null then execute format('alter function %s set search_path to %L', to_regprocedure(f), ''); end if;
-  end loop;
-end $$;
