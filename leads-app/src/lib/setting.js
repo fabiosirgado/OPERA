@@ -71,7 +71,7 @@ export function meetingWaText(lead) {
   return [
     `Olá${nome ? ` ${nome}` : ""}! A sua reunião${com ? ` com ${com}` : ""} fica marcada para ${p({ weekday: "long", day: "numeric", month: "long" })}, às ${p({ hour: "2-digit", minute: "2-digit" })}.`,
     ...(/^https?:\/\//i.test(link) ? [`Para entrar na reunião, é só carregar aqui: ${link}`] : link ? [`Local: ${link}`] : []),
-    "Até já!",
+    "Até lá!",
   ].join("\n");
 }
 

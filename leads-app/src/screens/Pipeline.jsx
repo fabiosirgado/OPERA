@@ -77,7 +77,7 @@ function useBoardScroll(layout) {
 }
 
 export default function Pipeline({ ctx }) {
-  const { opera, myClient, stages, labels, clients, version } = ctx;
+  const { opera, myClient, stages, labels, clients, versionLista: version } = ctx;
   const [prefs, setPrefs] = useState(() => ({ layout: "board", sort: "next", label: "", lsort: "created", ldir: -1, mine: false, ...readPrefs() }));
   const [q, setQ] = useState("");
   const [qDebounced, setQDebounced] = useState("");

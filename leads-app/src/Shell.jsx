@@ -109,6 +109,20 @@ export default function Shell({ access }) {
   // fica para quando se voltar a ela.
   const bumpTimer = useRef();
   const bumpAt = useRef(0);
+  // O quadro e os painéis são os pedidos mais pesados: com mudanças dos outros atualizam no máximo de 10 em 10 segundos;
+  // com as da própria pessoa, logo. A ficha e a Fila usam version, que é mais rápida.
+  const [versionLista, setVersionLista] = useState(0);
+  const listaMinha = useRef(false);
+  const listaLast = useRef(0);
+  const listaTimer = useRef(null);
+  const refrescarLista = useCallback(() => {
+    clearTimeout(listaTimer.current);
+    listaTimer.current = null;
+    listaMinha.current = false;
+    listaLast.current = Date.now();
+    setVersionLista((v) => v + 1);
+  }, []);
+  useEffect(() => () => clearTimeout(listaTimer.current), []);
   const bumpLast = useRef(0);
   const bumpPending = useRef(false);
   // Leads que mudaram desde a última atualização ("*" = não se sabe qual): a ficha aberta só volta a pedir
@@ -119,6 +133,7 @@ export default function Shell({ access }) {
   modalRef.current = modal;
   const bump = useCallback((leadId) => {
     if (leadId !== undefined) changedRef.current.add(leadId || "*");
+    else listaMinha.current = true;
     if (document.visibilityState === "hidden") { bumpPending.current = true; return; }
     // leadId vazio: mudança feita por quem está a usar (ctx.onChanged). A ficha aberta também não espera pelos 5 segundos.
     const ja = leadId === undefined || leadId === "*" || (modalRef.current?.kind === "lead" && modalRef.current.id === leadId);
@@ -134,8 +149,11 @@ export default function Shell({ access }) {
       setChangedLeads(changedRef.current);
       changedRef.current = new Set();
       setVersion((v) => v + 1);
+      const falta = listaLast.current + 10000 - Date.now();
+      if (listaMinha.current || falta <= 0) refrescarLista();
+      else if (!listaTimer.current) listaTimer.current = setTimeout(refrescarLista, falta);
     }, quando - Date.now());
-  }, []);
+  }, [refrescarLista]);
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible" && bumpPending.current) { bumpPending.current = false; bump("*"); }
@@ -229,7 +247,7 @@ export default function Shell({ access }) {
 
   const setting = useMemo(() => makeSetting(stages, clientCfg, clients), [stages, clientCfg, clients]);
   const ctx = useMemo(() => ({
-    me: profile.id, nome: profile.full_name || myClient?.contact || myClient?.name || "", opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setFilterClient, setting,
+    me: profile.id, nome: profile.full_name || myClient?.contact || myClient?.name || "", opera, myClient, stages, labels, clients, version, versionLista, changedLeads, filterClient, setFilterClient, setting,
     defaultClient: filterClient,
     onChanged: () => { bump(); },
     onRefsChanged: () => { loadRefs(); bump(); },
@@ -242,7 +260,7 @@ export default function Shell({ access }) {
     onNewStage: () => setModal({ kind: "newStage" }),
     onOpenLabels: (client) => setModal((m) => ({ kind: "labels", back: m?.kind === "lead" ? m.id : null, client })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [profile.id, opera, myClient, stages, labels, clients, version, changedLeads, filterClient, setting, bump, loadRefs, onMatches, matchInfo]);
+  }), [profile.id, opera, myClient, stages, labels, clients, version, versionLista, changedLeads, filterClient, setting, bump, loadRefs, onMatches, matchInfo]);
 
   // Links dos emails e das notificações: ?lead=<id> abre logo a ficha e ?conversa=<cliente> a conversa (depois do login).
   const openFromLink = (search) => {

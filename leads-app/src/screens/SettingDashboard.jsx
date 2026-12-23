@@ -90,7 +90,7 @@ export default function SettingDashboard({ ctx }) {
       if (error) throw error;
       setD(data);
     });
-  }, [client, manager, origem, period, range.from, range.to, rangeOk, opera, ctx.version, tick, run]);
+  }, [client, manager, origem, period, range.from, range.to, rangeOk, opera, ctx.versionLista, tick, run]);
 
   const f = d?.funil || {};
   const a = d?.atividade || {};

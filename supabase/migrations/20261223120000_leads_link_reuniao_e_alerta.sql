@@ -112,8 +112,12 @@ end $$;
 revoke all on function private.leads_alerta_lentidao() from public, anon, authenticated;
 select cron.schedule('leads-alerta-lentidao', '2-59/5 * * * *', 'select private.leads_alerta_lentidao()');
 
-alter function public.opera_preco_tabela(text, integer) set search_path = '';
-alter function public.opera_q(jsonb, text) set search_path = '';
-alter function public.equipa_notify_emails() set search_path = '';
-alter function public.opera_ler_plano(text) set search_path = '';
-alter function public.opera_contratos_fecho_inicio() set search_path = '';
+-- O projeto de testes não tem todas estas funções: só se mexe nas que existem.
+do $$
+declare f text;
+begin
+  foreach f in array array['public.opera_preco_tabela(text, integer)', 'public.opera_q(jsonb, text)', 'public.equipa_notify_emails()',
+                           'public.opera_ler_plano(text)', 'public.opera_contratos_fecho_inicio()'] loop
+    if to_regprocedure(f) is not null then execute format('alter function %s set search_path to %L', to_regprocedure(f), ''); end if;
+  end loop;
+end $$;

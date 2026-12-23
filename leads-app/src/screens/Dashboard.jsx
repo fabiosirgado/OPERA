@@ -62,7 +62,7 @@ export default function Dashboard({ ctx, isAdmin, opera }) {
       setActivity(act.data || null);
       setPower(pw.data || null);
     });
-  }, [client, period, range.from, range.to, rangeOk, opera, isAdmin, ctx.version, run]);
+  }, [client, period, range.from, range.to, rangeOk, opera, isAdmin, ctx.versionLista, run]);
 
   const setTarget = async (v) => {
     const m = Math.max(1, Math.min(240, Number(v) || 15));
