@@ -26,7 +26,9 @@ export default function LeadMatchPanel({ lead, ctx }) {
     if (investidor && ctx.matchInfo.acesso) setRef((await referencias()).passadas.find((r) => r.lead_id === lead.id) || null);
   }, [lead.id, client, investidor, ctx.matchInfo?.acesso]);
   // Se a base de dados ainda não tiver os matches, a ficha fica como sempre foi.
-  useEffect(() => { load().catch(() => setPerfis(null)); }, [load, lead.updated_at]);
+  // Só volta a pedir quando muda algo que mexe nos matches (etapa, qualificação, interesse), e não a cada chamada ou nota.
+  const mexe = JSON.stringify([lead.stage_id, lead.qualification, lead.interest, lead.do_not_contact]);
+  useEffect(() => { load().catch(() => setPerfis(null)); }, [load, mexe]);
   if (!perfis) return null;
   const tipos = objetivoTipos(lead.qualification?.Objetivo);
   const guardar = (lado, p) => run(() => perfilLeadGuardar(lead.id, lado, p)).then(async (r) => {

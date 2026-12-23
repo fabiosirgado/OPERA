@@ -59,6 +59,22 @@ export const fmtMeeting = (iso) => (iso
   ? new Intl.DateTimeFormat("pt-PT", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso))
   : "");
 
+// Mensagem de WhatsApp com os dados da reunião, já escrita: quem marcou só carrega em enviar. A hora é sempre a de Lisboa.
+export function meetingWaText(lead) {
+  if (!lead?.meeting_at) return "";
+  const p = (o) => new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", ...o }).format(new Date(lead.meeting_at));
+  const nome = (lead.name || "").trim().split(/\s+/)[0];
+  const quem = (lead.meeting_with || "").trim();
+  const empresa = (lead.client?.name || "").trim();
+  const com = quem && empresa && quem.toLowerCase() !== empresa.toLowerCase() ? `${quem} (${empresa})` : quem || empresa;
+  const link = (lead.meeting_link || "").trim();
+  return [
+    `Olá${nome ? ` ${nome}` : ""}! A sua reunião${com ? ` com ${com}` : ""} fica marcada para ${p({ weekday: "long", day: "numeric", month: "long" })}, às ${p({ hour: "2-digit", minute: "2-digit" })}.`,
+    ...(/^https?:\/\//i.test(link) ? [`Para entrar na reunião, é só carregar aqui: ${link}`] : link ? [`Local: ${link}`] : []),
+    "Até já!",
+  ].join("\n");
+}
+
 // Link curto da agenda do Google (calendar.app.google/…): o Google não o deixa abrir dentro de outra página.
 // Para abrir na ficha da lead é preciso o link completo (calendar.google.com/calendar/appointments/schedules/…).
 export const isGoogleShortLink = (url) => {

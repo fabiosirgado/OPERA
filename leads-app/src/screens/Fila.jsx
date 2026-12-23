@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, internalClientIds, pausaAbrir, powerAbrir, powerSinal, powerFechar, powerChamada, pausaFechar, ultimaChamada, updateLead } from "../lib/leadsApi.js";
+import { callLead, fila, filaBdCandidatas, filaClienteAtiva, filaClientes, filaEscolher, filaEtapas, filaResultado, getLead, internalClientIds, pausaAbrir, powerAbrir, powerSinal, powerFechar, powerChamada, pausaFechar, ultimaChamada, updateLead } from "../lib/leadsApi.js";
 import { meetingIso } from "../lib/setting.js";
 import { dueFrom, fmtDate, localInput } from "../lib/format.js";
 import { Modal, useAction } from "../ui/feedback.jsx";
 import { ClientTag, Icon } from "../ui/bits.jsx";
 import LeadModal from "./LeadModal.jsx";
+import { MeetingWhatsApp } from "./SettingLeadPanels.jsx";
 
 // "Fila": uma lead de cada vez, pela ordem certa, de todos os clientes do gestor (pedido do Fábio, 2026-11-19).
 // A ordem vem da base de dados (leads_fila): leads novas, hora marcada, follow ups por cliente e BD por cliente.
@@ -196,7 +197,9 @@ export default function Fila({ ctx }) {
       setRows(null);
       setPick(null);
       setReuniao({ date: "", time: "", with: "", link: "" }); setOutroMotivo(null);
-      setMsg({ texto: tipo === "qualificada" && antes?.meeting_at ? "Reunião agendada. O cliente vai ser avisado." : r?.mensagem || "Registado." });
+      const reuniaoMarcada = tipo === "qualificada" && antes?.meeting_at;
+      setMsg({ texto: reuniaoMarcada ? "Reunião agendada. O cliente vai ser avisado." : r?.mensagem || "Registado." });
+      if (reuniaoMarcada) getLead(id).then((l) => l && setMsg((m) => (m?.texto?.startsWith("Reunião agendada") ? { ...m, reuniao: l } : m))).catch(() => {});
       setCurId(null);
       await load();
       loadPaineis();
@@ -405,7 +408,7 @@ export default function Fila({ ctx }) {
         </div>
       )}
 
-      {msg && <div className={`banner ${msg.erro ? "orange" : "blue"}`}>{msg.texto}</div>}
+      {msg && <div className={`banner ${msg.erro ? "orange" : "blue"}`}>{msg.texto}{msg.reuniao && <MeetingWhatsApp lead={msg.reuniao} />}</div>}
       {chegou && chegou.lead_id !== curId && (
         <div className="banner green" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
           <span style={{ flex: 1, minWidth: 220 }}>{chegou.grupo_ordem === 2

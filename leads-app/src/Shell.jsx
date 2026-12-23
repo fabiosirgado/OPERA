@@ -104,25 +104,37 @@ export default function Shell({ access }) {
   useEffect(() => { loadRefs().catch(() => {}); }, [loadRefs]);
 
   // Tempo real: quando entra uma lead ou alguém muda uma etapa, os ecrãs voltam a pedir os dados.
-  // No máximo uma vez a cada 2 segundos, e nunca com a janela escondida: aí fica para quando se voltar a ela.
+  // O que a própria pessoa faz aparece logo (no máximo de 2 em 2 segundos); o que os outros fazem, de 5 em 5. Com várias
+  // pessoas a trabalhar, cada mudança de uma fazia toda a gente pedir tudo outra vez. Com a janela escondida não pede nada:
+  // fica para quando se voltar a ela.
   const bumpTimer = useRef();
+  const bumpAt = useRef(0);
   const bumpLast = useRef(0);
   const bumpPending = useRef(false);
   // Leads que mudaram desde a última atualização ("*" = não se sabe qual): a ficha aberta só volta a pedir
   // os dados quando a mudança é nela, em vez de a cada mudança em qualquer lead.
   const changedRef = useRef(new Set());
   const [changedLeads, setChangedLeads] = useState(() => new Set());
+  const modalRef = useRef(null);
+  modalRef.current = modal;
   const bump = useCallback((leadId) => {
     if (leadId !== undefined) changedRef.current.add(leadId || "*");
     if (document.visibilityState === "hidden") { bumpPending.current = true; return; }
-    if (bumpTimer.current) return;
+    // leadId vazio: mudança feita por quem está a usar (ctx.onChanged). A ficha aberta também não espera pelos 5 segundos.
+    const ja = leadId === undefined || leadId === "*" || (modalRef.current?.kind === "lead" && modalRef.current.id === leadId);
+    const quando = Math.max(Date.now() + 400, bumpLast.current + (ja ? 2000 : 5000));
+    if (bumpTimer.current) {
+      if (quando >= bumpAt.current) return;
+      clearTimeout(bumpTimer.current);
+    }
+    bumpAt.current = quando;
     bumpTimer.current = setTimeout(() => {
       bumpTimer.current = null;
       bumpLast.current = Date.now();
       setChangedLeads(changedRef.current);
       changedRef.current = new Set();
       setVersion((v) => v + 1);
-    }, Math.max(400, bumpLast.current + 2000 - Date.now()));
+    }, quando - Date.now());
   }, []);
   useEffect(() => {
     const onVisible = () => {
@@ -131,8 +143,6 @@ export default function Shell({ access }) {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [bump]);
-  const modalRef = useRef(null);
-  modalRef.current = modal;
   // Lead nova vinda de uma entrada automática: aviso no ecrã (só a equipa OPERA as vê nas etapas de entrada).
   const refs = useRef({ stages: [], clients: [] });
   refs.current = { stages, clients };
@@ -185,10 +195,19 @@ export default function Shell({ access }) {
   const openChat = (id) => { setChatClient(id); setConversaSel("opera"); go(opera ? "conversas" : "conversa"); };
 
   // Número no menu "Pipeline geral": leads novas em que ainda ninguém pegou.
+  // No máximo de 15 em 15 segundos (era a cada mudança em qualquer lead).
+  const comEtapas = stages.length > 0;
+  const novasTimer = useRef(null);
+  const novasLast = useRef(0);
   useEffect(() => {
-    if (!opera || !stages.length) return;
-    countNewLeads().then(setNewCount).catch(() => {});
-  }, [opera, stages, version]);
+    if (!opera || !comEtapas || novasTimer.current) return;
+    novasTimer.current = setTimeout(() => {
+      novasTimer.current = null;
+      novasLast.current = Date.now();
+      countNewLeads().then(setNewCount).catch(() => {});
+    }, Math.max(0, novasLast.current + 15000 - Date.now()));
+  }, [opera, comEtapas, version]);
+  useEffect(() => () => clearTimeout(novasTimer.current), []);
 
   // Número no menu "Hoje": tarefas até ao fim do dia. Pede a lista toda, por isso no máximo uma vez por minuto
   // (antes era a cada mudança em qualquer lead, o que deixava tudo mais lento).
