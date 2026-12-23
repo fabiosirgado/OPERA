@@ -13,7 +13,7 @@ export default function MatchesEquipa({ ctx, version }) {
   const [escolhido, setEscolhido] = useState(ctx.filterClient || null);
   const [verComo, setVerComo] = useState(false);
   const [run] = useAction();
-  useEffect(() => { run(() => matchEquipa().then(setClientes)); }, [version, ctx.version, run]);
+  useEffect(() => { run(() => matchEquipa().then(setClientes)); }, [version, ctx.versionLista, run]);
   // Com um só cliente ligado, entra logo nele.
   const client = escolhido ?? (clientes?.length === 1 ? clientes[0].id : "");
   const c = clientes?.find((x) => x.id === client);
@@ -115,7 +115,7 @@ function DoCliente({ c, ctx, version }) {
 function Falta({ ctx, client = null, version }) {
   const [falta, setFalta] = useState(null);
   const [run] = useAction();
-  useEffect(() => { run(() => matchEmFalta(client).then(setFalta)); }, [client, version, ctx.version, run]);
+  useEffect(() => { run(() => matchEmFalta(client).then(setFalta)); }, [client, version, ctx.versionLista, run]);
   if (!falta) return <div className="empty">A carregar…</div>;
   return (
     <div className="panel"><h3>Falta um dado para dar match · {falta.length === 200 ? "200+" : falta.length}</h3>
