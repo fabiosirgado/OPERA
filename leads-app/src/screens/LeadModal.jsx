@@ -97,10 +97,23 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
     const [l, e, t] = await Promise.all([getLead(id), leadEvents(id), leadTasks(id)]);
     if (!l) { toast("Esta lead já não está disponível."); onCloseRef.current(); return; }
     setLead(l); setEvents(e); setTasks(t);
-    clientUsers(l.client_id).then(setUsers).catch(() => setUsers([]));
-    if (opera && l.first_call_at) businessMinutes(l.created_at, l.first_call_at).then(setFirstCallMin).catch(() => setFirstCallMin(null));
-    else setFirstCallMin(null);
   }, [id, toast, opera]);
+  // A equipa do cliente e o tempo até à primeira chamada quase nunca mudam: só se pedem ao abrir a ficha ou quando
+  // o cliente ou a primeira chamada mudam, e não a cada mudança na lead.
+  const clientId = lead?.client_id, criada = lead?.created_at, primeira = lead?.first_call_at;
+  useEffect(() => {
+    if (!clientId) return undefined;
+    let vivo = true;
+    clientUsers(clientId).then((u) => vivo && setUsers(u)).catch(() => vivo && setUsers([]));
+    return () => { vivo = false; };
+  }, [clientId]);
+  useEffect(() => {
+    setFirstCallMin(null);
+    if (!opera || !primeira) return undefined;
+    let vivo = true;
+    businessMinutes(criada, primeira).then((m) => vivo && setFirstCallMin(m)).catch(() => {});
+    return () => { vivo = false; };
+  }, [opera, criada, primeira]);
   useEffect(() => { load().catch((e) => toast(e.message)); }, [load, toast]);
   // Atualiza sozinha quando alguém mexe nesta lead (tempo real). Só quando a mudança é nesta lead,
   // e não ao abrir (aí já carrega acima).

@@ -12,7 +12,7 @@ const dayStart = (iso) => new Date(`${iso}T00:00:00`);
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
 export default function Hoje({ ctx }) {
-  const { clients, version } = ctx;
+  const { clients, versionLista: version } = ctx;
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState("");
   const [period, setPeriod] = useState("amanha");

@@ -32,7 +32,7 @@ export default function Entradas({ ctx, isAdmin }) {
   const [run] = useAction();
 
   const load = useCallback(() => run(async () => setD(await must(sb.rpc("leads_inbound_overview")))), [run]);
-  useEffect(() => { load(); }, [load, ctx.version]);
+  useEffect(() => { load(); }, [load, ctx.versionLista]);
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 30000);
     return () => clearInterval(t);
