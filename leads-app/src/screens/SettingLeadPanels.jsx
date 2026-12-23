@@ -47,7 +47,7 @@ export function MeetingWhatsApp({ lead }) {
     <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4 }}>
       <a className="btn green" style={{ alignSelf: "flex-start" }} target="_blank" rel="noopener noreferrer"
         href={`${waLink(lead.phone)}?text=${encodeURIComponent(meetingWaText(lead))}`}>Enviar por WhatsApp</a>
-      {!lead.meeting_link && <span className="sub" style={{ margin: 0, fontSize: 12 }}>O link da reunião ainda não chegou. Podes colá-lo em Ligação da reunião e guardar.</span>}
+      {!lead.meeting_link && <span className="sub" style={{ margin: 0, fontSize: 12 }}>O link ainda não chegou da agenda do cliente. A mensagem segue só com o dia e a hora.</span>}
     </div>
   );
 }
