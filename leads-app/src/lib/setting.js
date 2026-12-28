@@ -2,7 +2,7 @@
 // clientes de sempre, sem nenhuma mudança) ou setting. Num cliente de setting as etapas base mantêm as chaves e
 // mostram outro nome (lead_stages.name_setting), a etapa "imoveis" fica escondida, os campos de qualificação são os
 // do cliente e há quatro etapas do cliente com o resultado da reunião (lead_stages.outcome).
-import { QUAL_FIELDS } from "./format.js";
+import { QUAL_FIELDS, SOURCES } from "./format.js";
 
 export const OUTCOMES = [["compareceu", "Compareceu"], ["nao_compareceu", "Não compareceu"], ["fechado", "Fechado"], ["perdido", "Perdido"]];
 const HIDDEN_KEYS = new Set(["imoveis"]);
@@ -37,13 +37,16 @@ export function makeSetting(stages, cfg, clients = []) {
     const r = byClient.get(cid)?.desq_reasons;
     return Array.isArray(r) && r.length ? r : isSetting(cid) ? [] : DESQ_IMOB;
   };
+  // Origens das leads: a lista do cliente ou a de sempre. Só com lista própria se muda a origem na ficha.
+  const ownSources = (cid) => { const s = byClient.get(cid)?.lead_sources; return Array.isArray(s) && s.length ? s : null; };
+  const sources = (cid) => ownSources(cid) || SOURCES;
   const hosts = (cid) => byClient.get(cid)?.meeting_hosts || [];
   const bookingUrl = (cid) => byClient.get(cid)?.booking_url || null;
   // Cliente interno da OPERA (o funil comercial da própria OPERA): sem agenda de marcações.
   const isInternal = (cid) => !!byClient.get(cid)?.leads_internal;
   const outcomeStage = (cid, outcome) => stages.find((s) => s.client_id === cid && s.outcome === outcome);
   const settingClients = (clients) => clients.filter((c) => isSetting(c.id));
-  return { isSetting, isInternal, stageName, label, labelByClientName, stagesFor, qualFields, desqReasons, hosts, bookingUrl, outcomeStage, settingClients };
+  return { isSetting, isInternal, stageName, label, labelByClientName, stagesFor, qualFields, desqReasons, ownSources, sources, hosts, bookingUrl, outcomeStage, settingClients };
 }
 
 // Data e hora locais de um timestamp, para os campos <input type="date"> e <input type="time">.

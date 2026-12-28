@@ -14,12 +14,15 @@ export const listStages = () => must(sb.from("lead_stages").select("*").order("p
 export const listLabels = () => must(sb.from("lead_labels").select("*").order("name"));
 // Tipo de serviço de cada cliente (imobiliário ou setting) e a configuração do setting. A OPERA vê todos; o cliente, o seu.
 // (O link da agenda e quem faz as reuniões vieram depois: se a base de dados ainda não os tiver, lê-se o resto.)
-export const clientSettings = () => must(sb.from("clients").select("id,service_type,qual_fields,desq_reasons,meeting_hosts,booking_url,leads_internal"))
+export const clientSettings = () => must(sb.from("clients").select("id,service_type,qual_fields,desq_reasons,meeting_hosts,booking_url,leads_internal,lead_sources"))
+  .catch(() => must(sb.from("clients").select("id,service_type,qual_fields,desq_reasons,meeting_hosts,booking_url,leads_internal")))
   .catch(() => must(sb.from("clients").select("id,service_type,qual_fields,desq_reasons,meeting_hosts,booking_url")))
   .catch(() => must(sb.from("clients").select("id,service_type,qual_fields,desq_reasons"))).catch(() => []);
 export const clientSettingSave = (client, cfg) => must(sb.rpc("leads_cliente_setting_guardar", {
   p_client: client, p_qual_fields: cfg.qual_fields, p_desq_reasons: cfg.desq_reasons, p_meeting_hosts: cfg.meeting_hosts, p_booking_url: cfg.booking_url,
 }));
+// Origens que se podem escolher nas leads do cliente. Lista vazia: volta à de sempre.
+export const clientSourcesSave = (client, sources) => must(sb.rpc("leads_cliente_origens_guardar", { p_client: client, p_origens: sources }));
 // Link da agenda de marcações e quem faz as reuniões, para qualquer cliente (também os de imobiliário).
 export const clientAgendaSave = (client, cfg) => must(sb.rpc("leads_cliente_agenda_guardar", {
   p_client: client, p_meeting_hosts: cfg.meeting_hosts, p_booking_url: cfg.booking_url,

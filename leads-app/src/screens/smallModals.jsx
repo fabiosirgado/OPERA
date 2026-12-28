@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createLabel, createLead, createStage, deleteLabel, deleteStage, findDuplicate, labelUsage, updateLabel, updateStage } from "../lib/leadsApi.js";
 import { movedPosition } from "../lib/stages.js";
-import { LABEL_COLORS, QUALIFIED_POSITION, SOURCES } from "../lib/format.js";
+import { LABEL_COLORS, QUALIFIED_POSITION } from "../lib/format.js";
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { LabelTag } from "../ui/bits.jsx";
 
@@ -17,6 +17,9 @@ export function NewLeadModal({ ctx, onClose }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   // Setting B2B: sem campos de imóveis, etapas com os nomes de setting e a reunião só se agenda na ficha da lead.
   const setting = ctx.setting.isSetting(f.client_id);
+  // Cada cliente pode ter as suas origens: se a escolhida não existe neste, fica a primeira da lista.
+  const sources = ctx.setting.sources(f.client_id);
+  const source = sources.includes(f.source) ? f.source : sources[0];
 
   // Aviso de duplicado: mesmo telemóvel ou email no mesmo cliente.
   useEffect(() => {
@@ -30,12 +33,12 @@ export function NewLeadModal({ ctx, onClose }) {
   const submit = async (e) => {
     e.preventDefault();
     const again = e.nativeEvent.submitter?.name === "again";
-    const p = { ...f };
+    const p = { ...f, source };
     const fromClient = !opera && f.stage === "auto";
     const id = await run(() => createLead(p), fromClient ? "Lead criada. A OPERA vai contactar." : `Lead criada: ${f.name.trim()}`);
     if (!id) return;
     ctx.onChanged();
-    if (again) setF({ ...blank, client_id: f.client_id, source: f.source }); else onClose();
+    if (again) setF({ ...blank, client_id: f.client_id, source }); else onClose();
   };
 
   return (
@@ -49,7 +52,7 @@ export function NewLeadModal({ ctx, onClose }) {
           <label className="f">Nome *<input required value={f.name} onChange={set("name")} autoFocus /></label>
           <label className="f">Telemóvel *<input type="tel" required value={f.phone} onChange={set("phone")} /></label>
           <label className="f">Email<input type="email" value={f.email} onChange={set("email")} placeholder="opcional" /></label>
-          <label className="f">Origem<select value={f.source} onChange={set("source")}>{SOURCES.map((s) => <option key={s}>{s}</option>)}</select></label>
+          <label className="f">Origem<select value={source} onChange={set("source")}>{sources.map((s) => <option key={s}>{s}</option>)}</select></label>
         </div>
         {dup && (
           <div className="banner orange" style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
