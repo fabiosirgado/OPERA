@@ -2,7 +2,7 @@
 // quem faz as reuniões e o link da agenda de marcações do cliente. Fica na ficha do cliente (Clientes e acessos).
 import { useEffect, useState } from "react";
 import { sb } from "../supabase.js";
-import { clientAgendaSave, clientSettingSave } from "../lib/leadsApi.js";
+import { clientAgendaSave, clientSettingSave, clientSourcesSave } from "../lib/leadsApi.js";
 import { useAction } from "../ui/feedback.jsx";
 import { isGoogleShortLink } from "../lib/setting.js";
 
@@ -45,12 +45,13 @@ export default function SettingConfig({ clientId, onSaved }) {
   const [run, busy] = useAction();
 
   useEffect(() => {
-    sb.from("clients").select("qual_fields,desq_reasons,meeting_hosts,booking_url").eq("id", clientId).maybeSingle()
+    sb.from("clients").select("qual_fields,desq_reasons,meeting_hosts,booking_url,lead_sources").eq("id", clientId).maybeSingle()
       .then(({ data, error }) => {
         if (error || !data) { setCfg({ erro: true }); return; }
         setCfg({
           campos: (data.qual_fields || []).map((c) => ({ key: c.key, type: c.type || "texto", options: (c.options || []).join(", ") })),
           motivos: (data.desq_reasons || []).join("\n"),
+          origens: (data.lead_sources || []).join("\n"),
           hosts: (data.meeting_hosts || []).join("\n"),
           booking: data.booking_url || "",
         });
@@ -72,9 +73,13 @@ export default function SettingConfig({ clientId, onSaved }) {
       key: c.key.trim().slice(0, 60), type: c.type,
       ...(c.type === "escolha" ? { options: c.options.split(",").map((o) => o.trim()).filter(Boolean) } : {}),
     }));
-    if (await run(() => clientSettingSave(clientId, {
-      qual_fields: campos, desq_reasons: linhas(cfg.motivos), meeting_hosts: linhas(cfg.hosts), booking_url: cfg.booking.trim() || null,
-    }), "Configuração do setting guardada")) onSaved?.();
+    if (await run(async () => {
+      await clientSettingSave(clientId, {
+        qual_fields: campos, desq_reasons: linhas(cfg.motivos), meeting_hosts: linhas(cfg.hosts), booking_url: cfg.booking.trim() || null,
+      });
+      await clientSourcesSave(clientId, linhas(cfg.origens));
+      return true;
+    }, "Configuração do setting guardada")) onSaved?.();
   };
 
   return (
@@ -107,6 +112,9 @@ export default function SettingConfig({ clientId, onSaved }) {
 
       <label className="f">Motivos de desqualificação (um por linha; "Outro" pede texto)
         <textarea rows={5} value={cfg.motivos} onChange={(e) => setCfg({ ...cfg, motivos: e.target.value })} /></label>
+
+      <label className="f">Origens das leads (uma por linha; vazio usa a lista de sempre)
+        <textarea rows={5} value={cfg.origens} onChange={(e) => setCfg({ ...cfg, origens: e.target.value })} /></label>
 
       <div className="actions" style={{ justifyContent: "flex-start" }}>
         <button type="button" className="btn primary" disabled={busy} onClick={guardar}>Guardar configuração</button>

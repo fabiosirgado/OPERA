@@ -133,6 +133,7 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
   // Setting B2B: etapas com os nomes de setting, sem "Nova lead imóveis", e as regras da reunião e do motivo.
   const setting = ctx.setting.isSetting(lead.client_id);
   const cols = ctx.setting.stagesFor(lead.client_id);
+  const sources = ctx.setting.ownSources(lead.client_id);
   const ci = cols.findIndex((s) => s.id === lead.stage_id);
   const openTasks = tasks.filter((t) => !t.done_at);
   const pins = events.filter((e) => e.pinned);
@@ -328,6 +329,13 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
                 <input defaultValue={lead[f] || ""} key={`${f}-${lead.updated_at}`}
                   onBlur={(e) => e.target.value.trim() !== (lead[f] || "") && save({ [f]: e.target.value.trim() || (f === "name" ? lead.name : null) })} /></label>
             ))}
+            {sources && !lead.anonymized && (
+              <label className="kv"><span>Origem</span>
+                <select value={lead.source || ""} disabled={busy} onChange={(e) => after(() => updateLead(lead.id, { source: e.target.value }), "Origem alterada")}>
+                  {!sources.includes(lead.source || "") && <option value={lead.source || ""}>{lead.source || "Por definir"}</option>}
+                  {sources.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select></label>
+            )}
           </div>
           {desqOpen && cur.key !== "desq" && (
             <DesqPanel lead={lead} reasons={ctx.setting.desqReasons(lead.client_id)} desqId={stages.find((s) => s.key === "desq").id}
