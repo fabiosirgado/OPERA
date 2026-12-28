@@ -11,11 +11,11 @@ import LeadModal from "./LeadModal.jsx";
 // O resultado da chamada faz o resto sozinho (leads_fila_resultado): tarefa seguinte, etapa e regra das 2 tentativas.
 
 // Ordem dos grupos na fila (pedido do Fábio, 2026-11-30): lead nova (1), reativada pelo WhatsApp (3), hora marcada (2),
-// follow up (4) e BD (5). Os números dos grupos ficam iguais; muda só a prioridade.
-const prio = (g) => (g === 3 ? 2 : g === 2 ? 3 : g);
+// lembrar reunião (6), follow up (4) e BD (5). Os números dos grupos ficam iguais; muda só a prioridade.
+const prio = (g) => (g === 3 ? 2 : g === 2 ? 3 : g === 6 ? 3.5 : g);
 const urgente = (g) => g >= 1 && g <= 3; // hora marcada, lead nova e reativada pelo WhatsApp
-const GRUPO_COR = { 1: "#15803D", 2: "#0B1B3A", 3: "#1D4ED8", 4: "#78350F", 5: "#334155" };
-const GRUPO_FUNDO = { 1: "#DCFCE7", 2: "#E2E8F0", 3: "#DCE8FF", 4: "#FEF3C7", 5: "#EEF2F7" };
+const GRUPO_COR = { 1: "#15803D", 2: "#0B1B3A", 3: "#1D4ED8", 4: "#78350F", 5: "#334155", 6: "#6D28D9" };
+const GRUPO_FUNDO = { 1: "#DCFCE7", 2: "#E2E8F0", 3: "#DCE8FF", 4: "#FEF3C7", 5: "#EEF2F7", 6: "#EDE9FE" };
 
 const at = (h, m = 0, dias = 0) => { const d = new Date(); d.setDate(d.getDate() + dias); d.setHours(h, m, 0, 0); return d.getTime(); };
 const allDay = (dias) => { const d = new Date(); d.setDate(d.getDate() + dias); return dueFrom(localInput(d).slice(0, 10), ""); };
@@ -185,6 +185,11 @@ export default function Fila({ ctx }) {
   const curSetting = !!cur && ctx.setting.isSetting(cur.client_id);
   const [reuniao, setReuniao] = useState({ date: "", time: "", with: "", link: "" });
   const [outroMotivo, setOutroMotivo] = useState(null);
+  // Chamada a relembrar a reunião. Fica fixo enquanto a lead estiver aberta, mesmo que ela saia da fila entretanto
+  // (por exemplo, ao remarcar na ficha): os botões normais mexiam na etapa.
+  const lembrarRef = useRef(null);
+  if (cur) lembrarRef.current = cur.grupo_ordem === 6 ? cur.lead_id : null;
+  const lembrar = !!curId && lembrarRef.current === curId;
   const resultado = (tipo, quando, nota, antes) => {
     const id = curId;
     return run(async () => {
@@ -322,7 +327,7 @@ export default function Fila({ ctx }) {
   const numeroErrado = () => { setAguarda(null); resultado("desqualificada", null, "Desqualificada: Contacto errado (número errado ou não atribuído)", { desq_reason: "Contacto errado" }); };
 
   const waiting = queue.filter((q) => q.grupo_ordem <= 3).length;
-  const grupoLabel = (q) => (q.grupo_ordem >= 4 ? `${q.grupo} · ${q.client_name}` : q.grupo);
+  const grupoLabel = (q) => (q.grupo_ordem === 4 || q.grupo_ordem === 5 ? `${q.grupo} · ${q.client_name}` : q.grupo);
   // "A seguir" por blocos (grupo e, nos follow ups e BD, cliente), pela ordem da fila: cada bloco mostra as primeiras
   // e o número das restantes, para se ver a fila toda de relance (BD incluída). Um bloco pode abrir-se por inteiro.
   const [abertos, setAbertos] = useState(() => new Set());
@@ -357,6 +362,7 @@ export default function Fila({ ctx }) {
         <div className="stat"><span>Na fila</span><b>{rows ? queue.length : "…"}</b><small>{mode ? `só ${clients.find((c) => c.id === mode)?.name ?? ""}` : "todos os teus clientes"}</small></div>
         <div className={`stat ${waiting ? "warn" : ""}`}><span>Leads novas e com hora marcada</span><b>{waiting}</b><small>passam à frente de tudo</small></div>
         <div className="stat"><span>Follow ups</span><b>{queue.filter((q) => q.grupo_ordem === 4).length}</b><small>de hoje ou atrasados</small></div>
+        <div className="stat"><span>Reuniões por relembrar</span><b>{queue.filter((q) => q.grupo_ordem === 6).length}</b><small>com chamada marcada para hoje</small></div>
         <div className="stat"><span>BD para hoje</span><b>{queue.filter((q) => q.grupo_ordem === 5).length}</b><small>até às leads do dia de cada cliente</small></div>
       </div>
 
@@ -456,10 +462,11 @@ export default function Fila({ ctx }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <span style={{ fontSize: 12, color: "var(--mute)", fontWeight: 600 }}>Resultado da chamada · o resto é automático</span>
                   <div className="row">
+                    {lembrar && <button type="button" className="btn sm green" disabled={busy} onClick={() => resultado("relembrada")}>Relembrada</button>}
                     {atendida !== curId && <button type="button" className="btn sm" disabled={busy} onClick={() => resultado("nao_atendeu")}>Não atendeu</button>}
                     <button type="button" className="btn sm" disabled={busy} onClick={() => setPick("tarde")}>Ligar mais tarde</button>
-                    <button type="button" className="btn sm" disabled={busy} onClick={() => setPick("fu")}>Follow up</button>
-                    {curSetting
+                    {!lembrar && <button type="button" className="btn sm" disabled={busy} onClick={() => setPick("fu")}>Follow up</button>}
+                    {lembrar ? null : curSetting
                       ? <button type="button" className="btn sm green" disabled={busy} onClick={() => setPick("reuniao")}>Agendar reunião</button>
                       : <button type="button" className="btn sm green" disabled={busy} onClick={() => resultado("qualificada")}>Qualificada</button>}
                     <button type="button" className="btn sm" disabled={busy} style={{ color: "#B91C1C" }} onClick={() => setPick("desq")}>Desqualificar</button>
@@ -501,7 +508,8 @@ export default function Fila({ ctx }) {
                 </div>
               )}
               <span style={{ fontSize: 12, color: "var(--mute2)" }}>
-                Não atendeu à 1.ª: fica marcada a 2.ª tentativa daqui a 3 h. À 2.ª seguida: sai da fila e fica à espera da mensagem de WhatsApp. Volta quando lhe marcares uma chamada ou follow up.
+                {lembrar ? "Relembrada: a tarefa fica feita. Não atendeu: volta daqui a 3 h ou na manhã seguinte, até 3 vezes, e a reunião continua marcada. Para mudar o dia ou a hora, usa Reunião na ficha, aqui em baixo." : <>
+                Não atendeu à 1.ª: fica marcada a 2.ª tentativa daqui a 3 h. À 2.ª seguida: sai da fila e fica à espera da mensagem de WhatsApp. Volta quando lhe marcares uma chamada ou follow up.</>}
               </span>
             </div>
 
@@ -551,13 +559,14 @@ export default function Fila({ ctx }) {
                 <span>1. Leads novas, pela ordem de chegada: a que espera há mais tempo primeiro. Passam sempre à frente de tudo. Quando entra uma lead nova e estás noutra lead, a fila passa logo para as leads novas (se já estiveres a ligar, aparece um aviso).</span>
                 <span>2. Reativadas pelo WhatsApp (responderam à mensagem): vêm logo a seguir às leads novas, primeiro as que disseram que sim.</span>
                 <span>3. Chamadas e follow ups com hora marcada, quando chega a hora (até 3 horas depois): vêm a seguir às reativadas. O ecrã salta para eles quando chega a hora, se não houver leads novas nem reativadas à espera (se já estiveres a ligar, aparece um aviso).</span>
-                <span>4. Follow ups de hoje ou atrasados, agrupados por cliente. Fazem-se antes de qualquer BD.</span>
-                <span>5. BD cliente a cliente, por rondas de 25 (as leads do dia): começa pelo cliente com menos contactos hoje e fica nele um bloco de 5 leads seguidas antes de voltar a escolher. Quem chega às 25 sai da BD até todos os clientes (com BD por trabalhar) chegarem às 25; aí abre a ronda seguinte, até às 50. Os follow ups seguem a mesma ordem de clientes.</span>
-                <span>6. Seguinte passa à próxima sem registar resultado: a lead vai para o fim do seu grupo.</span>
-                <span>7. Uma lead com tarefa marcada para mais tarde sai da fila e volta à hora certa.</span>
-                <span>8. Não atendeu 2 vezes seguidas: sai da fila à espera do WhatsApp. Volta à fila se alguém lhe marcar uma chamada ou follow up.</span>
-                <span>9. Leads de BD escolhidas à mão (com um cliente selecionado, "Escolher leads de BD") passam à frente da BD automática desse cliente, mesmo com 2 ou mais tentativas, dentro das leads do dia (25): as que não couberem entram nos dias seguintes. Saem da escolha quando lhes dás um resultado.</span>
-                <span>10. Power (botão por cima da fila): a fila liga sozinha, com 3 segundos para pausar antes de cada chamada. Se não atendem, o "Não atendeu" fica registado sozinho e segue a próxima. Se atendem, escolhes o resultado e a próxima começa 3 segundos depois. Número errado ou não atribuído: botão "Número errado", desqualifica com o motivo Contacto errado.</span>
+                <span>4. Reuniões por relembrar, da mais próxima para a mais distante: as leads com reunião agendada só aparecem quando têm uma chamada ou follow up marcado, no dia e hora dessa tarefa.</span>
+                <span>5. Follow ups de hoje ou atrasados, agrupados por cliente. Fazem-se antes de qualquer BD.</span>
+                <span>6. BD cliente a cliente, por rondas de 25 (as leads do dia): começa pelo cliente com menos contactos hoje e fica nele um bloco de 5 leads seguidas antes de voltar a escolher. Quem chega às 25 sai da BD até todos os clientes (com BD por trabalhar) chegarem às 25; aí abre a ronda seguinte, até às 50. Os follow ups seguem a mesma ordem de clientes.</span>
+                <span>7. Seguinte passa à próxima sem registar resultado: a lead vai para o fim do seu grupo.</span>
+                <span>8. Uma lead com tarefa marcada para mais tarde sai da fila e volta à hora certa.</span>
+                <span>9. Não atendeu 2 vezes seguidas: sai da fila à espera do WhatsApp. Volta à fila se alguém lhe marcar uma chamada ou follow up.</span>
+                <span>10. Leads de BD escolhidas à mão (com um cliente selecionado, "Escolher leads de BD") passam à frente da BD automática desse cliente, mesmo com 2 ou mais tentativas, dentro das leads do dia (25): as que não couberem entram nos dias seguintes. Saem da escolha quando lhes dás um resultado.</span>
+                <span>11. Power (botão por cima da fila): a fila liga sozinha, com 3 segundos para pausar antes de cada chamada. Se não atendem, o "Não atendeu" fica registado sozinho e segue a próxima. Se atendem, escolhes o resultado e a próxima começa 3 segundos depois. Número errado ou não atribuído: botão "Número errado", desqualifica com o motivo Contacto errado.</span>
               </div>
             </details>
             <PainelClientes resumo={resumo} busy={busy} onToggle={toggleAtiva} />
@@ -569,7 +578,7 @@ export default function Fila({ ctx }) {
   );
 }
 
-const RESULTADO = { nao_atendeu: "Não atendeu", mais_tarde: "Ligar mais tarde", follow_up: "Follow up", qualificada: "Qualificada", desqualificada: "Desqualificada" };
+const RESULTADO = { relembrada: "Reunião relembrada", nao_atendeu: "Não atendeu", mais_tarde: "Ligar mais tarde", follow_up: "Follow up", qualificada: "Qualificada", desqualificada: "Desqualificada" };
 const hora = (t) => new Date(t).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
 const Barra = ({ pct, cor }) => (
   <div style={{ height: 8, borderRadius: 999, background: "#EEF2F7", overflow: "hidden" }}>
