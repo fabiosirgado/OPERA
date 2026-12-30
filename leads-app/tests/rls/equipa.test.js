@@ -114,8 +114,9 @@ suite("Módulo Equipa", () => {
       expect((await opSemMfa.rpc("equipa_pessoas_hoje")).error).toBeTruthy();
       expect(await linhas(opSemMfa.from("equipa_faltas").select("id"))).toEqual([]);
     });
-    it("vê a equipa e os clientes, e a entrada fica registada", async () => {
-      await op.rpc("equipa_registar_entrada");
+    it("vê a equipa e os clientes, e a entrada fica registada com o botão Iniciar o dia", async () => {
+      // Se o dia já estiver iniciado, o botão responde com um aviso e a entrada mantém-se.
+      await op.rpc("equipa_picar", { p_acao: "entrar" });
       const { data } = await op.rpc("equipa_pessoas_hoje");
       expect(data.length).toBeGreaterThanOrEqual(4);
       expect(data.find((p) => p.user_id === id.op).desde).toBeTruthy();
