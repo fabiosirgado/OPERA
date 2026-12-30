@@ -61,3 +61,32 @@
 .eq-barra i:last-child{background:#F59E0B}
 .eq-form{display:flex;flex-direction:column;gap:12px}
 .eq-form>.btn{justify-content:center;text-align:center}
+.eq-picar{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.eq-picar.menu{margin:0 8px 12px;padding:12px;border:1px solid var(--navy2);border-radius:10px;color:#fff;font-size:13px}
+.eq-botoes{display:flex;flex-wrap:wrap;gap:6px}
+.eq-botoes button,.eq-esq button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--text);font-size:13px;font-weight:600}
+.eq-botoes button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.eq-picar button:disabled{opacity:.55}
+.eq-picar.menu .eq-botoes button:not(.on),.eq-picar.menu .eq-esq button{background:var(--navy2);border-color:var(--navy2);color:#fff}
+.eq-mini{border:0;background:none;padding:0;min-height:28px;font-size:12px;text-decoration:underline;color:var(--mute)}
+.eq-picar.menu .eq-mini,.eq-picar.menu small{color:var(--navyMute)}
+.eq-outra{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
+.eq-picar input{min-height:36px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:#fff;color:var(--text)}
+.eq-esq{display:flex;flex-direction:column;gap:8px;font-size:13px;background:var(--pin);color:var(--pinText);border-radius:8px;padding:10px}
+.eq-esq div{display:flex;gap:6px}
+.eq-pergunta{position:fixed;right:20px;bottom:20px;z-index:60;width:min(360px,calc(100vw - 32px));background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(11,27,58,.22);padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;font-size:14px}
+.eq-pergunta form{width:100%}
+.eq-data{margin-left:auto;min-height:36px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:#fff}
+.eq-leg-dia{margin:0 0 10px}
+.eq-barradia{position:relative;height:36px;border-radius:8px;overflow:hidden;background:#F1F5F9}
+.eq-barradia .eq-dia{position:absolute;top:0;bottom:0}
+.eq-leg-dia .eq-dia{width:14px;height:14px;border-radius:4px}
+.eq-dia.trabalho{background:var(--blue)}.eq-dia.atividade{background:#8B5CF6}.eq-dia.fora_leads{background:#10B981}.eq-dia.pausa{background:#F59E0B}.eq-dia.almoco{background:#CBD5E1}
+.eq-horas{position:relative;height:18px;margin-top:4px;font-size:11px;color:var(--mute)}
+.eq-horas span{position:absolute}
+.eq-horas span.m{transform:translateX(-50%)}
+.eq-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px}
+.eq-nums small{display:block;font-size:12px;color:var(--mute)}
+.eq-tbl .eq-fecho{min-width:0}
+.eq-tbl .eq-fecho th,.eq-tbl .eq-fecho td{padding-left:4px;padding-right:4px;font-size:13px;white-space:normal}
+.eq-tbl .eq-fecho thead th{font-size:11px}

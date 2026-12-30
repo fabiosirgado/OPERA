@@ -6,6 +6,7 @@ import { errorText } from "../../lib/format.js";
 import { useAction } from "../../ui/feedback.jsx";
 import { Cor, Datas, Falta, pronta, useAvaliacao } from "./Decisoes.jsx";
 import FormFalta from "./FormFalta.jsx";
+import MeuPonto from "./MeuPonto.jsx";
 
 const ESTADO = { pedido: ["Por decidir", "pin"], excecao_pendente: ["À espera do Fábio", "pin"], aprovado: ["Aprovado", "ok"], recusado: ["Recusado", "no"] };
 
@@ -39,6 +40,7 @@ export default function EspacoPessoal({ me, acesso, pills, onMudou }) {
     <>
       {topo}
       <div className="eq-espaco">
+        <MeuPonto me={me} funcao={acesso.funcao} />
         <div className="eq-dois">
           <div className="stat"><span>Férias por gozar em {ano}</span><b>{Math.max(0, saldo.livres)} de {saldo.total}</b>{reservados > 0 && <small>Já sem {conta(reservados, "dia", "dias")} à espera de decisão</small>}</div>
           <div className="stat"><span>Dias extra</span><small>{extras.map((x) => <span key={x.dia + x.motivo}>{x.motivo}, {diaCurto(x.dia)}<br /></span>)}24 e 31 dez</small></div>

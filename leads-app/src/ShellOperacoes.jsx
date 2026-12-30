@@ -7,6 +7,7 @@ import { forgetDevice } from "./lib/push.js";
 import VersaoNova from "./ui/VersaoNova.jsx";
 
 const EquipaOpera = lazy(() => import("./screens/equipa/EquipaOpera.jsx"));
+const Ponto = lazy(() => import("./screens/equipa/Ponto.jsx"));
 const ClientesOperacoes = lazy(() => import("./screens/equipa/ClientesOperacoes.jsx"));
 const ITEMS = [["equipa-opera", "Equipa"], ["clientes", "Clientes e acessos"]];
 
@@ -28,6 +29,7 @@ export default function ShellOperacoes({ access }) {
       <VersaoNova />
       <nav className="side" aria-label="Menu principal">
         <div className="brand"><b>OPERA</b><span>Leads</span></div>
+        {acesso.tem_ficha && <Suspense fallback={null}><Ponto funcao={acesso.funcao} /></Suspense>}
         <div className="nav">
           {ITEMS.map(([k, label]) => (
             <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => { setView(k); refrescar(); }}>

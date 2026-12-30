@@ -5,18 +5,10 @@ import {
 } from "../../lib/equipaTextos.js";
 import { visaoGeral } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
-import { Falta, PedidoFerias } from "./Decisoes.jsx";
+import { Falta, HorasAMais, PedidoFerias } from "./Decisoes.jsx";
 
-const hm = (min) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 // "09:30" → "9:30".
 const hora = (t) => { const h = emLisboa(t).hora; return `${+h.slice(0, 2)}:${h.slice(3)}`; };
-
-// As horas a mais chegam com o ponto (bloco 3): até lá os botões ficam à vista, mas desligados.
-const Botoes = ({ nomes }) => (
-  <div className="row" style={{ gap: 8 }}>
-    {nomes.map((n) => <button key={n} type="button" className="btn sm" disabled title="Em construção">{n}</button>)}
-  </div>
-);
 
 export default function VisaoGeral({ me, admin, pills, verPessoas, onTab, onMudou }) {
   const [d, setD] = useState(null);
@@ -103,13 +95,7 @@ export default function VisaoGeral({ me, admin, pills, verPessoas, onTab, onMudo
                 <div className="row" style={{ gap: 8 }}><button type="button" className="btn sm" onClick={() => onTab("ferias")}>Ver sugestão</button></div>
               </div>
             ))}
-            {horas.map((h) => (
-              <div className="eq-item" key={`${h.user_id}${h.dia}`}>
-                <div className="eq-head"><b>{nomeDe(h.user_id)}</b><span>{diaCurto(h.dia)}, {hm(h.trabalho_min)} de trabalho</span><span className="eq-tag pin">Horas a mais</span></div>
-                <p>Justificação: "{h.justificacao}"</p>
-                <Botoes nomes={["Aceitar e compensar", "Não autorizado"]} />
-              </div>
-            ))}
+            {horas.map((h) => <HorasAMais key={`${h.user_id}${h.dia}`} h={h} nome={nomeDe(h.user_id)} hoje={d.hoje} onMudou={mudou} />)}
           </div>
         </section>
         <section className="panel eq-panel">

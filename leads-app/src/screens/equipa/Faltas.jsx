@@ -4,8 +4,9 @@ import { errorText } from "../../lib/format.js";
 import { Modal } from "../../ui/feedback.jsx";
 import { Falta } from "./Decisoes.jsx";
 import FormFalta from "./FormFalta.jsx";
+import PontoEquipa from "./PontoEquipa.jsx";
 
-// Ponto e faltas. As faltas estão prontas; o ponto chega no bloco 3.
+// Ponto e faltas da equipa.
 export default function Faltas({ admin, me, pills, onMudou }) {
   const [d, setD] = useState(null);
   const [erro, setErro] = useState("");
@@ -16,11 +17,11 @@ export default function Faltas({ admin, me, pills, onMudou }) {
   const faltas = d?.faltas.filter((f) => d.pessoas.some((p) => p.user_id === f.user_id)) || [];
   return (
     <>
-      <div className="top"><div><h1>Ponto e faltas</h1><div className="sub">Horário da equipa: 9:30 às 18:30, com 1 hora de almoço.</div></div></div>
+      <div className="top"><div><h1>Ponto e faltas</h1><div className="sub">Horário da equipa: 9:30 às 18:30, com 1 hora de almoço. O Leads regista sozinho, a pessoa só corrige o que estava errado e confirma o mês. Fábio, Closer e Assistente de Operações marcam o ponto com botões.</div></div></div>
       {pills}
       {erro && <div className="banner orange" role="alert">{erro}</div>}
+      <PontoEquipa />
       <div className="eq-cols">
-        <section className="panel eq-panel"><h2>Ponto</h2><div className="empty">Em construção.</div></section>
         <section className="panel eq-panel">
           <div className="eq-head"><h2>Faltas</h2><button type="button" className="btn sm" style={{ marginLeft: "auto" }} disabled={!d} onClick={() => setRegistar(true)}>Registar falta por alguém</button></div>
           {!d && !erro && <div className="empty">A carregar…</div>}

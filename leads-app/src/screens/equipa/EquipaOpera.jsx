@@ -1,6 +1,7 @@
 import { useState } from "react";
 import EspacoPessoal from "./EspacoPessoal.jsx";
 import Faltas from "./Faltas.jsx";
+import HorasRegras from "./HorasRegras.jsx";
 import Ferias from "./Ferias.jsx";
 import VisaoGeral from "./VisaoGeral.jsx";
 import "./equipa.css";
@@ -22,6 +23,7 @@ export default function EquipaOpera({ me, acesso, onMudou }) {
   if (acesso.gere && geral) return <VisaoGeral me={me} admin={acesso.admin} pills={pills} verPessoas={tab === "pessoas"} onTab={setTab} onMudou={onMudou} />;
   if (acesso.gere && tab === "ferias") return <Ferias admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
   if (acesso.gere && tab === "ponto") return <Faltas admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
+  if (acesso.gere && tab === "regras") return <HorasRegras admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
   if (tab === "espaco" && acesso.tem_ficha) return <EspacoPessoal me={me} acesso={acesso} pills={pills} onMudou={onMudou} />;
   return (
     <>

@@ -68,6 +68,22 @@ insert into public.equipa_ponto_meses (user_id, mes)
 select id, (date_trunc('month', now() at time zone 'Europe/Lisbon') - interval '1 month')::date from public.profiles
  where email in ('teste.gl2@example.com', 'teste.operacoes@example.com');
 
+-- Ponto de 29 de dezembro de 2026: dois Gestores de Leads com horas a mais, a Assistente também, e a closer que se
+-- esqueceu de terminar o dia. O dia é fechado pela função equipa-ponto quando alguém abre a app.
+insert into public.equipa_fichas (user_id, funcao, nivel, data_entrada)
+select id, 'admin', 'colaborador', '2025-01-01' from public.profiles where email = 'teste.admin@example.com' on conflict do nothing;
+insert into public.equipa_sinais (user_id, inicio, fim)
+select p.id, t.a::timestamptz, t.b::timestamptz from (values
+  ('teste.gestor@example.com', '2026-11-26 09:28+00', '2026-11-26 13:00+00'), ('teste.gestor@example.com', '2026-11-26 14:00+00', '2026-11-26 18:30+00'),
+  ('teste.gestor@example.com', '2026-12-29 09:26+00', '2026-12-29 13:00+00'), ('teste.gestor@example.com', '2026-12-29 14:02+00', '2026-12-29 16:10+00'),
+  ('teste.gestor@example.com', '2026-12-29 16:50+00', '2026-12-29 19:50+00'), ('teste.gl2@example.com', '2026-12-29 09:00+00', '2026-12-29 18:45+00')) t(email, a, b)
+  join public.profiles p on p.email = t.email;
+insert into public.equipa_picagens (user_id, tipo, inicio, fim)
+select p.id, t.tipo, t.a::timestamptz, t.b::timestamptz from (values
+  ('teste.operacoes@example.com', 'trabalho', '2026-12-29 09:30+00', '2026-12-29 13:00+00'), ('teste.operacoes@example.com', 'almoco', '2026-12-29 13:00+00', '2026-12-29 14:00+00'),
+  ('teste.operacoes@example.com', 'trabalho', '2026-12-29 14:00+00', '2026-12-29 19:20+00'), ('teste.closer@example.com', 'trabalho', '2026-12-29 09:45+00', null)) t(email, tipo, a, b)
+  join public.profiles p on p.email = t.email;
+
 insert into public.equipa_documentos (id, user_id, tipo, titulo)
 select '00000000-0000-4000-a000-000000000041', id, 'contrato', 'Contrato de teste' from public.profiles where email = 'teste.gl2@example.com';
 

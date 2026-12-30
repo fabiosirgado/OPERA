@@ -21,6 +21,7 @@ import { LabelsModal, NewLeadModal, StageModal } from "./screens/smallModals.jsx
 const Clientes = lazy(() => import("./screens/Clientes.jsx"));
 const Equipa = lazy(() => import("./screens/Equipa.jsx"));
 const EquipaOpera = lazy(() => import("./screens/equipa/EquipaOpera.jsx"));
+const Ponto = lazy(() => import("./screens/equipa/Ponto.jsx"));
 const Privacidade = lazy(() => import("./screens/Privacidade.jsx"));
 const ImportExport = lazy(() => import("./screens/ImportExport.jsx"));
 const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
@@ -320,6 +321,7 @@ export default function Shell({ access }) {
       <VersaoNova />
       <nav className="side" aria-label="Menu principal">
         <div className="brand"><b>OPERA</b><span>Leads</span></div>
+        {equipaAcesso?.tem_ficha && <Suspense fallback={null}><Ponto funcao={equipaAcesso.funcao} /></Suspense>}
         <GlobalSearch opera={opera} onOpen={ctx.onOpenLead} stageLabel={setting.labelByClientName} />
         <div className="nav">
           {items.map(([k, label]) => (

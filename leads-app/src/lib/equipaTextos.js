@@ -1,5 +1,8 @@
 // Textos e contas dos ecrãs do módulo Equipa. As regras estão em equipa.js, que o servidor também usa.
 import { ATIVAS, DIA, REGRAS, diaSemana, diaUtil, somaDias, utc } from "./equipa.js";
+import { emLisboa } from "./equipaPonto.js";
+
+export { atividadeNoDia, emLisboa } from "./equipaPonto.js";
 
 export const FUNCOES = { gl: "Gestor de Leads", closer: "Closer", operacoes: "Assistente de Operações", admin: "Administrador", outro: "Outra função" };
 export const primeiroNome = (nome) => (nome || "").trim().split(/\s+/)[0] || "";
@@ -19,26 +22,9 @@ const intervaloCurto = (inicio, fim) => (inicio === fim ? diaCurto(inicio)
 // "09:30:00" → "9:30"; em ponto → "13h".
 export const horaCurta = (h) => (h.slice(3, 5) === "00" ? `${+h.slice(0, 2)}h` : `${+h.slice(0, 2)}:${h.slice(3, 5)}`);
 
-const lisboa = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-// Dia e hora de Lisboa de um instante: { dia: "2027-01-12", hora: "09:26" }.
-export function emLisboa(t) {
-  const p = Object.fromEntries(lisboa.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-  return { dia: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
-}
 const minutos = (h) => +h.slice(0, 2) * 60 + +h.slice(3, 5);
 
 export const REPETIR = { ter_sex: "Repete de terça a sexta.", semanal: "Repete todas as semanas.", mensal: "Repete todos os meses." };
-// A atividade acontece neste dia? As que se repetem saltam fins de semana, feriados e dias em que a empresa fecha.
-export function atividadeNoDia(a, dia) {
-  if (a.cancelada) return false;
-  const primeiro = emLisboa(a.inicio).dia;
-  if (!a.recorrencia) return primeiro === dia;
-  if (dia < primeiro || !diaUtil(dia)) return false;
-  if (a.recorrencia === "ter_sex") return diaSemana(dia) >= 2 && diaSemana(dia) <= 5;
-  if (a.recorrencia === "semanal") return diaSemana(dia) === diaSemana(primeiro);
-  if (a.recorrencia === "mensal") return dia.slice(8) === primeiro.slice(8);
-  return false;
-}
 
 // Situação de uma pessoa hoje. tipo: presente | atraso | ausente | fora (não entrou) | folga (dia sem trabalho).
 // desde: instante do primeiro sinal do dia · hora: hora de agora, "HH:MM".

@@ -62,10 +62,10 @@ export async function visaoGeral({ me, admin, agora = Date.now() }) {
   };
 }
 
-// ---------- Férias e faltas: a função equipa-ferias calcula a cor e grava
-async function feriasFn(payload) {
+// ---------- Férias, faltas e ponto: as funções do servidor fazem as contas e gravam
+async function chamaFn(nome, payload) {
   const { data: s } = await sb.auth.getSession();
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/equipa-ferias`, {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${nome}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -79,6 +79,7 @@ async function feriasFn(payload) {
   if (!res.ok) throw new Error(body.error || "Não foi possível concluir o pedido.");
   return body;
 }
+const feriasFn = (payload) => chamaFn("equipa-ferias", payload);
 export const feriasAvaliar = (p) => feriasFn({ action: "avaliar", ...p });
 export const feriasPedir = (inicio, fim) => feriasFn({ action: "pedir", inicio, fim });
 export const feriasCancelar = (id) => feriasFn({ action: "cancelar", id });
@@ -147,6 +148,58 @@ export async function faltasGestao() {
     must(sb.from("equipa_faltas").select("*").or(`dia.gte.${somaDias(hoje, -60)},estado.in.(por_decidir,comprovativo_pedido)`).order("dia", { ascending: false }))]);
   return { hoje, pessoas, faltas };
 }
+
+// ---------- Ponto
+export const pontoMeu = (dia) => chamaFn("equipa-ponto", { action: "meu", dia });
+export const pontoResponder = (inicio, tipo, descricao) => chamaFn("equipa-ponto", { action: "responder", inicio, tipo, descricao });
+export const pontoSinal = () => must(sb.rpc("equipa_sinal"));
+export const pontoPicar = (acao, hora, dia) => must(sb.rpc("equipa_picar", { p_acao: acao, p_hora: hora || null, p_dia: dia || null }));
+export const pontoJustificar = (dia, texto) => must(sb.rpc("equipa_justificar", { p_dia: dia, p_texto: texto }));
+export const pontoConfirmar = (me, mes) => must(sb.from("equipa_ponto_meses").insert({ user_id: me, mes }));
+export const pontoIntervalos = (userId, dia) => must(sb.from("equipa_ponto_intervalos").select("*").eq("user_id", userId).eq("dia", dia).order("inicio"));
+
+const fimDoMes = (mes) => somaDias(`${somaDias(mes, 31).slice(0, 7)}-01`, -1);
+export const mesAntes = (mes) => `${somaDias(mes, -1).slice(0, 7)}-01`;
+
+// Os meus dias, deste mês e do anterior.
+export async function meuPonto(me) {
+  const { dia: hoje } = emLisboa(Date.now()), mes = `${hoje.slice(0, 7)}-01`, anterior = mesAntes(mes);
+  const [dias, meses] = await Promise.all([
+    must(sb.from("equipa_ponto_dias").select("*").eq("user_id", me).gte("dia", anterior).order("dia", { ascending: false })),
+    must(sb.from("equipa_ponto_meses").select("mes").eq("user_id", me).gte("mes", anterior)),
+  ]);
+  return { hoje, anterior, dias, confirmado: meses.some((m) => m.mes === anterior) };
+}
+
+// Um mês da equipa toda. Antes de ler, o servidor fecha os dias em falta.
+export async function pontoGestao(mes, { atualizar = true } = {}) {
+  if (atualizar) await chamaFn("equipa-ponto", { action: "equipa" });
+  const { dia: hoje } = emLisboa(Date.now()), fim = fimDoMes(mes);
+  const [pessoas, dias, faltas, ferias, meses] = await Promise.all([
+    pessoasAtivas(),
+    must(sb.from("equipa_ponto_dias").select("*").gte("dia", mes).lte("dia", fim).order("dia")),
+    must(sb.from("equipa_faltas").select("user_id,dia,hora_inicio,hora_fim,estado").gte("dia", mes).lte("dia", fim)),
+    must(sb.from("equipa_ferias").select("user_id,inicio,fim").eq("estado", "aprovado").gte("fim", mes).lte("inicio", fim)),
+    must(sb.from("equipa_ponto_meses").select("user_id,confirmado_em").eq("mes", mes)),
+  ]);
+  return { hoje, mes, fim, pessoas, dias, faltas, ferias, meses };
+}
+
+// Horas a mais: as que esperam justificação ou decisão, e os pedidos feitos de hoje em diante.
+export async function horasGestao() {
+  await chamaFn("equipa-ponto", { action: "equipa" });
+  const { dia: hoje } = emLisboa(Date.now());
+  const [pessoas, dias, pedidos] = await Promise.all([pessoasAtivas(),
+    must(sb.from("equipa_ponto_dias").select("*").eq("estado_extra", "por_justificar").order("dia")),
+    must(sb.from("equipa_horas_pedidos").select("*").gte("dia", hoje).order("dia"))]);
+  return { hoje, pessoas, dias, pedidos };
+}
+export async function horasDecidir(userId, dia, estado) {
+  const r = await must(sb.from("equipa_ponto_dias").update({ estado_extra: estado }).eq("user_id", userId).eq("dia", dia).select("dia"));
+  if (!r.length) throw new Error("Não foi possível decidir estas horas.");
+}
+export const horasPedir = (p) => must(sb.from("equipa_horas_pedidos").insert(p));
+export const horasAnular = (id) => must(sb.from("equipa_horas_pedidos").delete().eq("id", id));
 
 // ---------- Clientes e acessos (nível Operações)
 export const equipaClientes = () => must(sb.rpc("equipa_clientes"));

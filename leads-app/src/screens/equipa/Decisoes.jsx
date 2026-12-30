@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { antecedencia, conta, intervaloExtenso, primeiroNome, quandoFalta } from "../../lib/equipaTextos.js";
-import { comprovativoUrl, faltaDecidir, feriasAvaliar, feriasDecidir, feriasPropor } from "../../lib/equipaApi.js";
+import { horasMin } from "../../lib/equipaPonto.js";
+import { antecedencia, conta, diaCurto, intervaloExtenso, primeiroNome, quandoFalta } from "../../lib/equipaTextos.js";
+import { comprovativoUrl, faltaDecidir, feriasAvaliar, feriasDecidir, feriasPropor, horasDecidir } from "../../lib/equipaApi.js";
 import { Modal, useAction } from "../../ui/feedback.jsx";
 
 // Só se pode enviar depois de o servidor responder.
@@ -138,6 +139,24 @@ export function Falta({ f, nome, hoje, decidir = true, onMudou, children }) {
         </div>
       )}
       {children}
+    </div>
+  );
+}
+
+// Horas a mais de um dia, com a justificação da pessoa.
+export function HorasAMais({ h, nome, hoje, decidir = true, onMudou }) {
+  const [run, busy] = useAction();
+  const B = (t, estado, ok, cls = "") => (
+    <button type="button" className={`btn sm ${cls}`} disabled={busy} onClick={async () => { await run(() => horasDecidir(h.user_id, h.dia, estado), ok); onMudou(); }}>{t}</button>
+  );
+  return (
+    <div className="eq-item">
+      <div className="eq-head"><b>{nome}</b><span>{h.dia === hoje ? "hoje" : diaCurto(h.dia)}, {horasMin(h.trabalho_min)} de trabalho</span><span className="eq-tag pin">{h.justificacao ? "Horas a mais" : "Sem justificação"}</span></div>
+      <p>{h.justificacao ? `Justificação: "${h.justificacao}"` : "Ainda não respondeu ao pedido de justificação."}</p>
+      {h.justificacao && decidir && (
+        <div className="row" style={{ gap: 8 }}>{B("Aceitar e compensar", "aceite", "Horas aceites, a compensar em tempo", "primary")}{B("Não autorizado", "nao_autorizado", "Horas não autorizadas")}</div>
+      )}
+      {h.justificacao && !decidir && <p>À espera do Fábio.</p>}
     </div>
   );
 }
