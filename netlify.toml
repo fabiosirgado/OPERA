@@ -30,6 +30,13 @@
   to = "/leads/index.html"
   status = 200
 
+# A Academia GL vive num projeto próprio (opera-academia); aqui só ganha o endereço opera-os.com/academia.
+[[redirects]]
+  from = "/academia/*"
+  to = "https://opera-academia.netlify.app/:splat"
+  status = 200
+  force = true
+
 # App instalável: o manifesto com o tipo certo e o service worker sempre na versão mais recente.
 [[headers]]
   for = "/leads/manifest.webmanifest"
