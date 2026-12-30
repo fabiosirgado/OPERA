@@ -90,3 +90,17 @@
 .eq-tbl .eq-fecho{min-width:0}
 .eq-tbl .eq-fecho th,.eq-tbl .eq-fecho td{padding-left:4px;padding-right:4px;font-size:13px;white-space:normal}
 .eq-tbl .eq-fecho thead th{font-size:11px}
+.eq-cal{display:grid;grid-template-columns:repeat(5,minmax(124px,1fr));gap:6px;min-width:660px}
+.eq-cel{min-height:92px;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.eq-cel small{font-size:12px;font-weight:600;color:var(--mute)}
+.eq-cel.fora{background:#F8FAFC;opacity:.6}
+.eq-cel.hoje{border:2px solid var(--blue);padding:5px}
+.eq-cel.hoje small{color:var(--blue)}
+.eq-ev{font-size:12px;line-height:1.35;text-align:left;padding:4px 7px;border:0;border-radius:6px;overflow-wrap:anywhere}
+.eq-ev.atividade{background:#E0EAFF;color:#1E3A8A;font-weight:600}
+button.eq-ev{cursor:pointer;min-height:28px}
+button.eq-ev:hover{text-decoration:underline}
+.eq-ev.ausencia{background:var(--pin);color:var(--pinText)}
+.eq-ev.entrada{background:var(--greenSoft);color:var(--greenText)}
+.eq-ev.fechado{background:#F1F5F9;color:var(--mute)}
+.eq-legenda i.eq-ev{width:14px;height:14px;padding:0;border-radius:4px}

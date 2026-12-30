@@ -79,13 +79,27 @@ async function chamaFn(nome, payload) {
   if (!res.ok) throw new Error(body.error || "Não foi possível concluir o pedido.");
   return body;
 }
+
+// ---------- Calendário da equipa
+export const calendario = (de, ate) => must(sb.rpc("equipa_calendario", { p_de: de, p_ate: ate }));
+export const calendarioSincronizar = () => chamaFn("equipa-calendario", { action: "sincronizar" });
+export const atividadeGuardar = (a) => chamaFn("equipa-calendario", { action: "guardar", ...a });
+export const atividadeCancelar = (id) => chamaFn("equipa-calendario", { action: "cancelar", id });
+// O Google é atualizado a seguir, sem fazer esperar. Se falhar, a atualização de 15 em 15 minutos trata disso.
+async function comGoogle(p) {
+  const r = await p;
+  calendarioSincronizar().catch(() => {});
+  return r;
+}
+export const atividadeResponder = (id, resposta) => comGoogle(must(sb.rpc("equipa_responder", { p_atividade: id, p_resposta: resposta })));
+
 const feriasFn = (payload) => chamaFn("equipa-ferias", payload);
 export const feriasAvaliar = (p) => feriasFn({ action: "avaliar", ...p });
 export const feriasPedir = (inicio, fim) => feriasFn({ action: "pedir", inicio, fim });
-export const feriasCancelar = (id) => feriasFn({ action: "cancelar", id });
-export const feriasDecidir = (id, decisao) => feriasFn({ action: "decidir", id, decisao });
+export const feriasCancelar = (id) => comGoogle(feriasFn({ action: "cancelar", id }));
+export const feriasDecidir = (id, decisao) => comGoogle(feriasFn({ action: "decidir", id, decisao }));
 export const feriasPropor = (id, inicio, fim) => feriasFn({ action: "propor", id, inicio, fim });
-export const feriasResponder = (id, aceita) => feriasFn({ action: "responder", id, aceita });
+export const feriasResponder = (id, aceita) => comGoogle(feriasFn({ action: "responder", id, aceita }));
 
 const PASTA = "equipa-documentos";
 async function guardaComprovativo(userId, ficheiro) {

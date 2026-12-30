@@ -10,7 +10,7 @@ import {
 import { Modal, useAction, useToast } from "../ui/feedback.jsx";
 import { ClientTag, Icon, LabelTags, TaskTag } from "../ui/bits.jsx";
 import LeadMatchPanel from "./LeadMatchPanel.jsx";
-import { DesqPanel, MeetingPanel, OutcomePanel, SaMeetingPanel, SettingQualPanel } from "./SettingLeadPanels.jsx";
+import { DesqPanel, MeetingPanel, OutcomePanel, SaMeetingPanel, SettingQualPanel, useCoberturas } from "./SettingLeadPanels.jsx";
 
 const EVENT_ICON = {
   call: ["TEL", "#DCE8FF", "#1E3A8A"], note: ["NOTA", "#FEF3C7", "#78350F"], auto: ["AUTO", "#ECE3FB", "#5B21B6"],
@@ -86,6 +86,7 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
   const [firstCallMin, setFirstCallMin] = useState(null);
   const [run, busy] = useAction();
   const [desqOpen, setDesqOpen] = useState(false);
+  const coberturas = useCoberturas();
   const meetingRef = useRef(null);
   const toast = useToast();
 
@@ -347,11 +348,11 @@ export default function LeadModal({ id, ctx, onClose, inline = false }) {
           {setting && !lead.anonymized && (
             <MeetingPanel key={`${lead.id}-${lead.updated_at}`} lead={lead} stage={cur} qualificadaId={stages.find((s) => s.key === "qualificada").id}
               busy={busy} after={after} refEl={meetingRef} toast={toast} clientName={lead.client.name}
-              bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} />
+              bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} coberturas={coberturas} />
           )}
           {!setting && !lead.anonymized && !ctx.setting.isInternal(lead.client_id) && (
             <SaMeetingPanel key={`sa-${lead.id}-${lead.updated_at}`} lead={lead} busy={busy} after={after} toast={toast}
-              clientName={lead.client.name} bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} />
+              clientName={lead.client.name} bookingUrl={ctx.setting.bookingUrl(lead.client_id)} hosts={ctx.setting.hosts(lead.client_id)} coberturas={coberturas} />
           )}
           {setting ? <SettingQualPanel lead={lead} fields={ctx.setting.qualFields(lead.client_id)} busy={busy} onSave={qualSave} /> : (
           <div className="panel">

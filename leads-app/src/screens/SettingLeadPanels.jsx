@@ -1,7 +1,9 @@
 // Ficha da lead de um cliente de setting B2B: qualificação com os campos do cliente, dados da reunião (dia, hora e quem
 // faz são obrigatórios para Reunião Agendada; a ligação é opcional), resultado da reunião com um toque e motivo de desqualificação obrigatório.
 import { useEffect, useState } from "react";
-import { updateLead } from "../lib/leadsApi.js";
+import { coberturasDaAgenda, updateLead } from "../lib/leadsApi.js";
+import { agendaNoDia, coberturaNoDia } from "../lib/equipaCalendario.js";
+import { emLisboa } from "../lib/equipaPonto.js";
 import { MEETING_KINDS, OUTCOMES, bookingLink, fmtMeeting, isGoogleShortLink, meetingIso, meetingParts } from "../lib/setting.js";
 
 // Campos de qualificação definidos no cliente: texto, sim ou não, escolha.
@@ -70,13 +72,27 @@ function BookingAgenda({ lead, bookingUrl, clientName, toast, hint }) {
   );
 }
 
+// Férias da Closer: nessas datas é o Fábio que faz as reuniões. Clientes e contas de fora recebem uma lista vazia.
+export function useCoberturas() {
+  const [xs, setXs] = useState([]);
+  useEffect(() => { let vivo = true; coberturasDaAgenda().then((r) => vivo && setXs(r), () => {}); return () => { vivo = false; }; }, []);
+  return xs;
+}
+function AvisoCobertura({ nome, dia, coberturas, onUsar }) {
+  const c = dia && coberturaNoDia(nome, coberturas, dia);
+  if (!c) return null;
+  const curto = (n) => n.trim().split(/\s+/)[0];
+  return <div className="banner orange" role="status" style={{ marginTop: 8 }}>{curto(c.de)} está de férias nesse dia. Quem faz a reunião é {curto(c.para)}. <button type="button" className="link" onClick={() => onUsar(c.para)}>Pôr {curto(c.para)}</button></div>;
+}
+
 // Clientes de imobiliário (SA): reunião ou visita marcada na agenda do consultor. Opcional e sem mudar a etapa;
 // se ficar marcada antes de qualificar, vai no aviso de lead qualificada ao cliente.
-export function SaMeetingPanel({ lead, busy, after, bookingUrl, hosts = [], clientName, toast }) {
+export function SaMeetingPanel({ lead, busy, after, bookingUrl, hosts: daAgenda = [], coberturas = [], clientName, toast }) {
   const p = meetingParts(lead.meeting_at);
   const [f, setF] = useState({ kind: lead.meeting_kind || "reuniao", date: p.date, time: p.time, with: lead.meeting_with || "", link: lead.meeting_link || "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const visita = f.kind === "visita";
+  const hosts = agendaNoDia(daAgenda, coberturas, f.date || emLisboa(Date.now()).dia);
   const ok = f.date && f.time;
   const guardar = () => after(() => updateLead(lead.id, {
     meeting_kind: f.kind, meeting_at: meetingIso(f.date, f.time), meeting_with: f.with.trim() || null, meeting_link: f.link.trim() || null,
@@ -103,6 +119,7 @@ export function SaMeetingPanel({ lead, busy, after, bookingUrl, hosts = [], clie
       </div>
       <label className="f" style={{ marginTop: 8 }}>Com quem<input value={f.with} onChange={set("with")} placeholder={hosts[0] ? `Ex.: ${hosts[0]}` : "Ex.: consultor"} disabled={busy} list={`sa-hosts-${lead.id}`} /></label>
       {hosts.length > 0 && <datalist id={`sa-hosts-${lead.id}`}>{hosts.map((h) => <option key={h} value={h} />)}</datalist>}
+      <AvisoCobertura nome={f.with} dia={f.date} coberturas={coberturas} onUsar={(x) => setF({ ...f, with: x })} />
       <label className="f" style={{ marginTop: 8 }}>{visita ? "Morada do imóvel" : "Local ou ligação"}
         <input value={f.link} onChange={set("link")} placeholder={visita ? "Ex.: Rua das Flores 12, Cascais" : "Ex.: escritório ou https://meet.google.com/…"} disabled={busy} /></label>
       {lead.meeting_link && /^https?:\/\//i.test(lead.meeting_link) && (
@@ -117,12 +134,13 @@ export function SaMeetingPanel({ lead, busy, after, bookingUrl, hosts = [], clie
 }
 
 // Dados da reunião. Antes de agendar: o botão grava os dados e passa a lead para Reunião Agendada no mesmo pedido.
-export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, bookingUrl, hosts = [], clientName, toast }) {
+export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, bookingUrl, hosts: daAgenda = [], coberturas = [], clientName, toast }) {
   const p = meetingParts(lead.meeting_at);
   const [f, setF] = useState({ date: p.date, time: p.time, with: lead.meeting_with || "", link: lead.meeting_link || "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const agendada = stage.key === "qualificada";
   const desq = stage.key === "desq";
+  const hosts = agendaNoDia(daAgenda, coberturas, f.date || emLisboa(Date.now()).dia);
   const ok = f.date && f.time && f.with.trim();
   const patch = () => ({ meeting_at: meetingIso(f.date, f.time), meeting_with: f.with.trim(), meeting_link: f.link.trim() || null });
   const agendar = () => after(() => updateLead(lead.id, { ...patch(), stage_id: qualificadaId }),
@@ -144,6 +162,7 @@ export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, b
       </div>
       <label className="f" style={{ marginTop: 8 }}>Quem faz a reunião *<input value={f.with} onChange={set("with")} placeholder={hosts[0] ? `Ex.: ${hosts[0]}` : "Ex.: Tomás"} disabled={busy || desq} list={`hosts-${lead.id}`} /></label>
       {hosts.length > 0 && <datalist id={`hosts-${lead.id}`}>{hosts.map((h) => <option key={h} value={h} />)}</datalist>}
+      <AvisoCobertura nome={f.with} dia={f.date} coberturas={coberturas} onUsar={(x) => setF({ ...f, with: x })} />
       <label className="f" style={{ marginTop: 8 }}>Ligação da reunião (opcional)<input value={f.link} onChange={set("link")} placeholder="Não é preciso se a marcação foi feita na agenda" disabled={busy || desq} /></label>
       {lead.meeting_link && /^https?:\/\//i.test(lead.meeting_link) && (
         <a href={lead.meeting_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, marginTop: 6, display: "inline-block" }}>Abrir a ligação</a>)}

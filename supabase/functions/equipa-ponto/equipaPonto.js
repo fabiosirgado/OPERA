@@ -15,7 +15,7 @@ export function atividadeNoDia(a, dia) {
   if (a.cancelada) return false;
   const primeiro = emLisboa(a.inicio).dia;
   if (!a.recorrencia) return primeiro === dia;
-  if (dia < primeiro || !diaUtil(dia)) return false;
+  if (dia < primeiro || (a.recorrencia_fim && dia > a.recorrencia_fim) || !diaUtil(dia)) return false;
   if (a.recorrencia === "ter_sex") return diaSemana(dia) >= 2 && diaSemana(dia) <= 5;
   if (a.recorrencia === "semanal") return diaSemana(dia) === diaSemana(primeiro);
   if (a.recorrencia === "mensal") return dia.slice(8) === primeiro.slice(8);
