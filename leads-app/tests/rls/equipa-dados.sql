@@ -22,6 +22,14 @@ end $$;
 -- Como em produção: a pessoa de Operações tem role 'equipa' e nenhum papel no Leads.
 update public.profiles set role = 'equipa' where email = 'teste.operacoes@example.com';
 
+-- A Guida é Gestora de Leads, com um cliente seu.
+update public.profiles set leads_role = 'gestor' where email = 'teste.gl2@example.com' and leads_role is null;
+insert into public.clients (name, color, inbox_alias, leads_enabled) select 'Cliente da Guida', '#3B6FE0', 'guida-teste', true
+ where not exists (select 1 from public.clients where name = 'Cliente da Guida');
+insert into public.client_managers (client_id, user_id, position)
+select c.id, p.id, 0 from public.clients c, public.profiles p where c.name = 'Cliente da Guida' and p.email = 'teste.gl2@example.com' on conflict do nothing;
+update public.clients set manager_id = (select id from public.profiles where email = 'teste.gl2@example.com') where name = 'Cliente da Guida';
+
 delete from public.equipa_atividades where id::text like '00000000-0000-4000-a000-%';
 delete from public.equipa_fichas where user_id in (select id from public.profiles where email in
   ('teste.operacoes@example.com', 'teste.gl2@example.com', 'teste.closer@example.com', 'teste.gestor@example.com'));
@@ -37,11 +45,11 @@ select p.id, t.funcao, t.nivel, t.entrada::date, t.nasc::date
 insert into public.equipa_filhos (id, user_id, primeiro_nome, data_nascimento)
 select '00000000-0000-4000-a000-000000000001', id, 'Filho Teste', '2019-02-12' from public.profiles where email = 'teste.gl2@example.com';
 
-insert into public.equipa_ferias (id, user_id, inicio, fim, dias_uteis, semaforo, motivos_vermelho)
-select t.id::uuid, p.id, t.inicio::date, t.fim::date, t.dias, t.cor, t.motivos::jsonb
-  from (values ('00000000-0000-4000-a000-000000000011', 'teste.gl2@example.com', '2027-08-09', '2027-08-20', 10, 'verde', '[]'),
-               ('00000000-0000-4000-a000-000000000012', 'teste.gestor@example.com', '2027-08-16', '2027-08-20', 5, 'vermelho', '["Coincide com as férias de outro Gestor de Leads."]'),
-               ('00000000-0000-4000-a000-000000000013', 'teste.operacoes@example.com', '2027-09-13', '2027-09-17', 5, 'verde', '[]')) t(id, email, inicio, fim, dias, cor, motivos)
+insert into public.equipa_ferias (id, user_id, inicio, fim, dias_uteis, semaforo, motivos_vermelho, pedido_em)
+select t.id::uuid, p.id, t.inicio::date, t.fim::date, t.dias, t.cor, t.motivos::jsonb, now() - t.ha::interval
+  from (values ('00000000-0000-4000-a000-000000000011', 'teste.gl2@example.com', '2027-08-09', '2027-08-20', 10, 'verde', '[]', '2 days'),
+               ('00000000-0000-4000-a000-000000000012', 'teste.gestor@example.com', '2027-08-16', '2027-08-20', 5, 'vermelho', '["Coincide com as férias de outro Gestor de Leads."]', '1 day'),
+               ('00000000-0000-4000-a000-000000000013', 'teste.operacoes@example.com', '2027-09-13', '2027-09-17', 5, 'verde', '[]', '2 days')) t(id, email, inicio, fim, dias, cor, motivos, ha)
   join public.profiles p on p.email = t.email;
 
 insert into public.equipa_faltas (id, user_id, dia, hora_inicio, hora_fim, motivo)

@@ -14,11 +14,11 @@ export const REGRAS = {
   dia_trabalho_min: 480,
 };
 
-const DIA = 86_400_000;
-const utc = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+export const DIA = 86_400_000;
+export const utc = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 export const somaDias = (s, n) => iso(utc(s) + n * DIA);
-const diaSemana = (s) => new Date(utc(s)).getUTCDay(); // 0 domingo ... 6 sábado
+export const diaSemana = (s) => new Date(utc(s)).getUTCDay(); // 0 domingo ... 6 sábado
 export const fimDeSemana = (s) => diaSemana(s) === 0 || diaSemana(s) === 6;
 
 // Domingo de Páscoa (algoritmo de Meeus), para os feriados móveis.
@@ -89,8 +89,8 @@ export function saldoFerias(ficha, ferias, ano) {
   return { total: ficha.dias_ferias_ano, gastos, livres: ficha.dias_ferias_ano - gastos };
 }
 
-const sobrepoe = (a, b) => a.inicio <= b.fim && b.inicio <= a.fim;
-const ATIVAS = ["aprovado", "pedido", "excecao_pendente"];
+export const sobrepoe = (a, b) => a.inicio <= b.fim && b.inicio <= a.fim;
+export const ATIVAS = ["aprovado", "pedido", "excecao_pendente"];
 
 // Semáforo de um pedido de férias. Verde: a Assistente de Operações aprova. Vermelho: só o admin.
 // pedido: { user_id, inicio, fim } · pessoas: fichas ativas · ferias: todos os pedidos existentes
@@ -152,6 +152,28 @@ export function avaliarFerias({ pedido, pessoas, ferias, ausenciasAdmin = [], ho
   }
 
   return { semaforo: motivos.length ? "vermelho" : "verde", motivos, dias_uteis: uteis.length };
+}
+
+// Avalia um pedido que já foi feito, como se fosse no dia em que a pessoa o fez: contam as férias aprovadas e os
+// pedidos anteriores ao dela. Assim a demora na resposta e os pedidos que chegam depois não lhe mudam a cor.
+// pedido: a linha de equipa_ferias · diaDoPedido: o dia de pedido_em em Lisboa
+export const avaliarPedido = ({ pedido, ferias, diaDoPedido, ...resto }) => avaliarFerias({
+  ...resto, pedido, hoje: diaDoPedido,
+  ferias: ferias.filter((f) => f.estado === "aprovado" || f.pedido_em < pedido.pedido_em),
+});
+
+// As semanas verdes mais perto das datas pedidas (uma ou mais semanas antes ou depois), por ordem de data.
+export function semanasLivres({ pedido, hoje, max = 2, ate = 26, ...resto }) {
+  const livres = [];
+  for (let k = 1; k <= ate && livres.length < max; k += 1) {
+    for (const n of [-7 * k, 7 * k]) {
+      const p = { ...pedido, inicio: somaDias(pedido.inicio, n), fim: somaDias(pedido.fim, n) };
+      if (p.inicio <= hoje || livres.length >= max) continue;
+      const r = avaliarFerias({ ...resto, pedido: p, hoje });
+      if (r.semaforo === "verde") livres.push({ inicio: p.inicio, fim: p.fim, dias_uteis: r.dias_uteis });
+    }
+  }
+  return livres.sort((a, b) => a.inicio.localeCompare(b.inicio));
 }
 
 // Conta do dia. intervalos: [{ inicio, fim, tipo }] · chamadas: [{ inicio, fim }] · horario em minutos do dia.
@@ -217,86 +239,18 @@ export function distribuir(clientes, colegas) {
   return { itens, cargas: estado.map(({ user_id, antes, depois, n }) => ({ user_id, antes, depois, clientes: n })) };
 }
 
-// ---------- Textos e contas da Visão geral
-export const FUNCOES = { gl: "Gestor de Leads", closer: "Closer", operacoes: "Assistente de Operações", admin: "Administrador", outro: "Outra função" };
-export const primeiroNome = (nome) => (nome || "").trim().split(/\s+/)[0] || "";
-const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-export const nomeMes = (s) => MESES[+s.slice(5, 7) - 1];
-export const diaExtenso = (s) => `${DIAS[diaSemana(s)]} ${+s.slice(8, 10)} de ${nomeMes(s)}`;
-export const diaCurto = (s) => `${+s.slice(8, 10)} ${nomeMes(s).slice(0, 3)}`;
-// "9 a 20 de agosto", "30 de agosto a 3 de setembro", "16 de agosto".
-export function intervaloExtenso(inicio, fim) {
-  if (inicio === fim) return `${+inicio.slice(8, 10)} de ${nomeMes(inicio)}`;
-  if (inicio.slice(0, 7) === fim.slice(0, 7)) return `${+inicio.slice(8, 10)} a ${+fim.slice(8, 10)} de ${nomeMes(fim)}`;
-  return `${+inicio.slice(8, 10)} de ${nomeMes(inicio)} a ${+fim.slice(8, 10)} de ${nomeMes(fim)}`;
-}
-const intervaloCurto = (inicio, fim) => (inicio === fim ? diaCurto(inicio)
-  : inicio.slice(0, 7) === fim.slice(0, 7) ? `${+inicio.slice(8, 10)} a ${diaCurto(fim)}` : `${diaCurto(inicio)} a ${diaCurto(fim)}`);
-// "09:30:00" → "9:30"; em ponto → "13h".
-export const horaCurta = (h) => (h.slice(3, 5) === "00" ? `${+h.slice(0, 2)}h` : `${+h.slice(0, 2)}:${h.slice(3, 5)}`);
-
-const lisboa = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-// Dia e hora de Lisboa de um instante: { dia: "2027-01-12", hora: "09:26" }.
-export function emLisboa(t) {
-  const p = Object.fromEntries(lisboa.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
-  return { dia: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}` };
-}
-const minutos = (h) => +h.slice(0, 2) * 60 + +h.slice(3, 5);
-
-export const REPETIR = { ter_sex: "Repete de terça a sexta.", semanal: "Repete todas as semanas.", mensal: "Repete todos os meses." };
-// A atividade acontece neste dia? As que se repetem saltam fins de semana, feriados e dias em que a empresa fecha.
-export function atividadeNoDia(a, dia) {
-  if (a.cancelada) return false;
-  const primeiro = emLisboa(a.inicio).dia;
-  if (!a.recorrencia) return primeiro === dia;
-  if (dia < primeiro || !diaUtil(dia)) return false;
-  if (a.recorrencia === "ter_sex") return diaSemana(dia) >= 2 && diaSemana(dia) <= 5;
-  if (a.recorrencia === "semanal") return diaSemana(dia) === diaSemana(primeiro);
-  if (a.recorrencia === "mensal") return dia.slice(8) === primeiro.slice(8);
-  return false;
+// Carga normal de cada pessoa: a soma dos pesos dos seus clientes (um cliente com dois gestores conta metade a cada um).
+// linhas: [{ client_id, gestores: [user_id], novas, chamadas }]
+export function cargaDe(userId, linhas) {
+  return +linhas.filter((l) => l.gestores.includes(userId)).reduce((n, l) => n + pesoCliente(l).normal / l.gestores.length, 0).toFixed(2);
 }
 
-// Situação de uma pessoa hoje. tipo: presente | atraso | ausente | fora (não entrou) | folga (dia sem trabalho).
-// desde: instante do primeiro sinal do dia · hora: hora de agora, "HH:MM".
-export function situacaoHoje({ ficha, desde, faltas = [], ferias = [], extras = [], hoje, hora, regras = REGRAS }) {
-  if (!diaUtil(hoje)) return { tipo: "folga", texto: "Dia sem trabalho" };
-  if (ferias.some((f) => f.estado === "aprovado" && f.inicio <= hoje && hoje <= f.fim)) return { tipo: "ausente", texto: "De férias" };
-  if (extras.some((e) => e.dia === hoje)) return { tipo: "ausente", texto: "Dia extra" };
-  const deHoje = faltas.filter((f) => f.dia === hoje);
-  if (deHoje.some((f) => !f.hora_inicio || !f.hora_fim)) return { tipo: "ausente", texto: "Ausente" };
-  const agora = deHoje.find((f) => f.hora_inicio.slice(0, 5) <= hora && hora < f.hora_fim.slice(0, 5));
-  if (agora) return { tipo: "ausente", texto: `Ausente até às ${horaCurta(agora.hora_fim)}` };
-  if (!desde) return { tipo: "fora", texto: "Ainda não entrou" };
-  const entrada = emLisboa(desde).hora;
-  // Uma falta que apanha o início do dia empurra a hora a que a pessoa devia entrar.
-  const deManha = deHoje.find((f) => f.hora_inicio <= ficha.hora_inicio);
-  const devia = deManha ? deManha.hora_fim : ficha.hora_inicio;
-  const texto = `A trabalhar desde ${+entrada.slice(0, 2)}:${entrada.slice(3)}`;
-  return minutos(entrada) - minutos(devia) > regras.tolerancia_atraso_min ? { tipo: "atraso", texto: `${texto}, com atraso` } : { tipo: "presente", texto };
-}
-
-// Próximas ausências, da mais perto para a mais longe: férias, faltas marcadas e dias extra.
-export function proximasAusencias({ pessoas, ferias = [], faltas = [], hoje, ate = somaDias(hoje, 365), max = 5 }) {
-  const lista = [];
-  for (const p of pessoas) {
-    const nome = primeiroNome(p.nome);
-    for (const f of ferias) {
-      if (f.user_id !== p.user_id || f.inicio <= hoje || !ATIVAS.includes(f.estado)) continue;
-      lista.push({ inicio: f.inicio, quando: intervaloCurto(f.inicio, f.fim), texto: `${nome}, férias${f.estado === "aprovado" ? "" : " por aprovar"}` });
-    }
-    for (const f of faltas) if (f.user_id === p.user_id && f.dia > hoje) lista.push({ inicio: f.dia, quando: diaCurto(f.dia), texto: `${nome}, ausente` });
-    for (const e of p.extras || []) {
-      if (e.dia <= hoje) continue;
-      lista.push({ inicio: e.dia, quando: diaCurto(e.dia), texto: `${nome}, ${e.motivo ? `${e.motivo[0].toLowerCase()}${e.motivo.slice(1)}, ` : ""}dia extra` });
-    }
-  }
-  return lista.filter((x) => x.inicio <= ate).sort((a, b) => a.inicio.localeCompare(b.inicio) || a.texto.localeCompare(b.texto)).slice(0, max);
-}
-
-// Há quanto tempo o pedido foi feito antes das férias: "7 meses", "3 semanas", "4 dias".
-export function antecedencia(pedidoEm, inicio) {
-  const dias = Math.max(0, Math.round((utc(inicio) - utc(emLisboa(pedidoEm).dia)) / DIA));
-  const n = (x, um, varios) => `${x} ${x === 1 ? um : varios}`;
-  return dias >= 60 ? n(Math.floor(dias / 30.4), "mês", "meses") : dias >= 14 ? n(Math.floor(dias / 7), "semana", "semanas") : n(dias, "dia", "dias");
+// Sugestão de quem fica com os clientes de um Gestor de Leads ausente entre duas datas. Ficam de fora os colegas também
+// ausentes nessas datas e os clientes que já têm outro gestor presente.
+export function sugerirRedistribuicao({ ausente, inicio, fim, pessoas, ferias, linhas }) {
+  const fora = (id) => id === ausente || ferias.some((f) => f.user_id === id && f.estado === "aprovado" && sobrepoe(f, { inicio, fim }));
+  const presentes = pessoas.filter((p) => p.funcao === "gl" && !fora(p.user_id)).map((p) => p.user_id);
+  const clientes = linhas.filter((l) => l.gestores.includes(ausente) && !l.gestores.some((g) => presentes.includes(g)))
+    .map((l) => { const p = pesoCliente(l); return { id: l.client_id, peso: p.ausencia, classe: p.classe }; });
+  return distribuir(clientes, presentes.map((id) => ({ user_id: id, carga: cargaDe(id, linhas) })));
 }

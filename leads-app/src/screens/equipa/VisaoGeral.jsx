@@ -1,51 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { saldoFerias, somaDias } from "../../lib/equipa.js";
 import {
-  FUNCOES, REPETIR, antecedencia, diaCurto, diaExtenso, emLisboa, horaCurta, intervaloExtenso, nomeMes, primeiroNome,
-  proximasAusencias, saldoFerias, situacaoHoje, somaDias,
-} from "../../lib/equipa.js";
+  FUNCOES, REPETIR, conta, diaCurto, diaExtenso, emLisboa, intervaloExtenso, junta, nomeMes, primeiroNome, proximasAusencias, situacaoHoje,
+} from "../../lib/equipaTextos.js";
 import { visaoGeral } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
+import { Falta, PedidoFerias } from "./Decisoes.jsx";
 
-const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
-const junta = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}`);
 const hm = (min) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 // "09:30" → "9:30".
 const hora = (t) => { const h = emLisboa(t).hora; return `${+h.slice(0, 2)}:${h.slice(3)}`; };
 
-// As decisões chegam com as férias e as faltas (bloco 2): até lá os botões ficam à vista, mas desligados.
+// As horas a mais chegam com o ponto (bloco 3): até lá os botões ficam à vista, mas desligados.
 const Botoes = ({ nomes }) => (
   <div className="row" style={{ gap: 8 }}>
-    {nomes.map((n) => <button key={n} type="button" className={`btn sm ${n === "Aprovar" || n === "Justificada" ? "primary" : ""}`} disabled title="Em construção">{n}</button>)}
+    {nomes.map((n) => <button key={n} type="button" className="btn sm" disabled title="Em construção">{n}</button>)}
   </div>
 );
 
-function PedidoFerias({ f, nome, admin }) {
-  const verde = f.semaforo === "verde";
-  return (
-    <div className="eq-item">
-      <div className="eq-head"><b>{nome}</b><span>Férias, {intervaloExtenso(f.inicio, f.fim)}</span>
-        <span className={`eq-tag ${verde ? "ok" : "no"}`}>{verde ? "Verde" : "Vermelho"}</span></div>
-      {verde
-        ? <p>{conta(f.dias_uteis, "dia útil", "dias úteis")}. Cumpre todas as regras. Pedido com {antecedencia(f.pedido_em, f.inicio)} de antecedência.</p>
-        : <p className="no">{f.motivos_vermelho.join(" ")} Só o Fábio pode abrir a exceção.</p>}
-      <Botoes nomes={verde ? ["Aprovar", "Recusar"] : admin ? ["Abrir exceção", "Recusar", "Propor outras datas"] : ["Enviar ao Fábio", "Propor outras datas"]} />
-    </div>
-  );
-}
-
-function Falta({ f, nome, hoje }) {
-  const dia = f.dia === hoje ? "hoje" : diaCurto(f.dia);
-  const horas = f.hora_inicio && f.hora_fim ? `${dia} das ${horaCurta(f.hora_inicio)} às ${horaCurta(f.hora_fim)}` : `${dia}, dia inteiro`;
-  return (
-    <div className="eq-item">
-      <div className="eq-head"><b>{nome}</b><span>Falta, {horas}</span><span className="eq-tag pin">Falta</span></div>
-      <p>Motivo escrito: {f.motivo.trim().replace(/\.$/, "")}. {f.comprovativo_path ? "Com comprovativo." : "Sem comprovativo."}</p>
-      <Botoes nomes={["Justificada", "Injustificada", "Pedir comprovativo"]} />
-    </div>
-  );
-}
-
-export default function VisaoGeral({ me, admin, pills, verPessoas, onTab }) {
+export default function VisaoGeral({ me, admin, pills, verPessoas, onTab, onMudou }) {
   const [d, setD] = useState(null);
   const [erro, setErro] = useState("");
   const load = useCallback(() => visaoGeral({ me, admin }).then((r) => { setD(r); setErro(""); }, (e) => setErro(errorText(e))), [me, admin]);
@@ -55,6 +28,7 @@ export default function VisaoGeral({ me, admin, pills, verPessoas, onTab }) {
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
     return () => clearInterval(t);
   }, [load]);
+  const mudou = () => { load(); onMudou(); };
   const tabela = useRef(null);
   const pronto = Boolean(d);
   useEffect(() => { if (verPessoas && pronto) tabela.current?.scrollIntoView({ block: "start" }); }, [verPessoas, pronto]);
@@ -91,9 +65,9 @@ export default function VisaoGeral({ me, admin, pills, verPessoas, onTab }) {
   const estaSemana = new Set(daEquipa.filter((f) => f.inicio <= domingo && f.fim >= segunda).map((f) => f.user_id));
   const proxima = daEquipa.filter((f) => f.inicio > domingo).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
 
-  const { ferias, faltas, horas } = d.porAprovar;
-  const total = ferias.length + faltas.length + horas.length;
-  const partes = [ferias.length && `${ferias.length} férias`, faltas.length && conta(faltas.length, "falta", "faltas"), horas.length && `${horas.length} horas a mais`].filter(Boolean);
+  const { ferias, faltas, horas, redist } = d.porAprovar;
+  const total = ferias.length + faltas.length + horas.length + redist.length;
+  const partes = [ferias.length && `${ferias.length} férias`, faltas.length && conta(faltas.length, "falta", "faltas"), horas.length && `${horas.length} horas a mais`, redist.length && conta(redist.length, "redistribuição", "redistribuições")].filter(Boolean);
   // Quem já cá estava no mês anterior tem de confirmar o ponto desse mês.
   const doMes = equipa.filter((p) => !p.data_entrada || p.data_entrada < `${d.hoje.slice(0, 7)}-01`);
   const ausencias = proximasAusencias({ pessoas: equipa, ferias: d.ferias, faltas: d.faltas, hoje: d.hoje });
@@ -121,8 +95,14 @@ export default function VisaoGeral({ me, admin, pills, verPessoas, onTab }) {
           <h2>Por aprovar</h2>
           {total === 0 && <div className="empty">Não há nada por decidir.</div>}
           <div>
-            {ferias.map((f) => <PedidoFerias key={f.id} f={f} nome={nomeDe(f.user_id)} admin={admin} />)}
-            {faltas.map((f) => <Falta key={f.id} f={f} nome={nomeDe(f.user_id)} hoje={d.hoje} />)}
+            {ferias.map((f) => <PedidoFerias key={f.id} f={f} nome={nomeDe(f.user_id)} admin={admin} onMudou={mudou} />)}
+            {faltas.map((f) => <Falta key={f.id} f={f} nome={nomeDe(f.user_id)} hoje={d.hoje} onMudou={mudou} />)}
+            {redist.map((r) => (
+              <div className="eq-item" key={r.id}>
+                <div className="eq-head"><b>{nomeDe(r.ausente_id)}</b><span>Redistribuição de clientes, {intervaloExtenso(r.inicio, r.fim)}</span></div>
+                <div className="row" style={{ gap: 8 }}><button type="button" className="btn sm" onClick={() => onTab("ferias")}>Ver sugestão</button></div>
+              </div>
+            ))}
             {horas.map((h) => (
               <div className="eq-item" key={`${h.user_id}${h.dia}`}>
                 <div className="eq-head"><b>{nomeDe(h.user_id)}</b><span>{diaCurto(h.dia)}, {hm(h.trabalho_min)} de trabalho</span><span className="eq-tag pin">Horas a mais</span></div>
@@ -150,7 +130,7 @@ export default function VisaoGeral({ me, admin, pills, verPessoas, onTab }) {
             {pessoas.length === 0 && <tr><td colSpan={5}>Ainda não há fichas de colaboradores.</td></tr>}
             {pessoas.map((p) => (
               <tr key={p.user_id}><th scope="row">{p.nome}</th><td>{FUNCOES[p.funcao]}</td><td className={`eq-${p.situacao.tipo}`}>{p.situacao.texto}</td>
-                <td>{p.saldo.livres} de {p.saldo.total}</td><td>{p.funcao === "gl" ? p.clientes : ""}</td></tr>
+                <td>{Math.max(0, p.saldo.livres)} de {p.saldo.total}</td><td>{p.funcao === "gl" ? p.clientes : ""}</td></tr>
             ))}
           </tbody>
         </table></div>

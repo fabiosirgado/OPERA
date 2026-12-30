@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { antecedencia, atividadeNoDia, emLisboa, intervaloExtenso, proximasAusencias, situacaoHoje } from "./equipa.js";
+import { antecedencia, atividadeNoDia, emLisboa, intervaloExtenso, proximasAusencias, situacaoHoje } from "./equipaTextos.js";
 
 const ficha = { user_id: "a", funcao: "gl", hora_inicio: "09:30:00", hora_fim: "18:30:00" };
 const hoje = "2027-01-12"; // terça

@@ -9,7 +9,7 @@ const ID = (n) => `00000000-0000-4000-a000-0000000000${n}`;
 const VERDE = ID(11), VERMELHO = ID(12), DA_OPERACOES = ID(13), FALTA = ID(21), REDIST = ID(31), DOCUMENTO = ID(41);
 
 suite("Módulo Equipa", () => {
-  let admin, gl, op, opSemMfa, gl2, cliente, anon;
+  let admin, gl, op, opSemMfa, gl2, closer, cliente, anon;
   const id = {};
   const criados = [];
   const linhas = async (q) => { const { data } = await q; return data ?? []; };
@@ -23,6 +23,7 @@ suite("Módulo Equipa", () => {
     op = await signInWithMfa(env, USERS.operacoes, "TOTP_OPERACOES");
     opSemMfa = await signIn(env, USERS.operacoes);
     gl2 = await signIn(env, USERS.gl2);
+    closer = await signIn(env, USERS.closer);
     cliente = await signIn(env, USERS.aAdmin);
     for (const [k, sb] of Object.entries({ gl, op, gl2 })) id[k] = (await sb.auth.getUser()).data.user.id;
   });
@@ -146,11 +147,11 @@ suite("Módulo Equipa", () => {
       expect((await convida(op, { role: "gestor" })).status).toBe(403);
       expect((await convida(op, { role: "admin" })).status).toBe(403);
       expect((await convida(opSemMfa, { role: "cliente", client_id: a })).status).toBe(403);
-      expect((await convida(gl2, { role: "cliente", client_id: a })).status).toBe(403);
+      expect((await convida(closer, { role: "cliente", client_id: a })).status).toBe(403);
     });
     it("não dá acesso às leads a si própria nem a colegas", async () => {
       const a = (await op.rpc("equipa_clientes")).data.find((c) => c.name === "Cliente Teste A").id;
-      for (const email of [USERS.operacoes, USERS.gl2]) expect((await convida(op, { role: "cliente_admin", client_id: a, email })).erro).toMatch(/equipa OPERA/);
+      for (const email of [USERS.operacoes, USERS.closer]) expect((await convida(op, { role: "cliente_admin", client_id: a, email })).erro).toMatch(/equipa OPERA/);
     });
   });
 

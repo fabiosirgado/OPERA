@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { avaliarFerias, contaDiasUteis, contaDoDia, diaUtil, diasExtra, distribuir, feriados, pesoCliente, saldoFerias, somaDiasUteis } from "./equipa.js";
+import { readFileSync } from "node:fs";
+import { avaliarFerias, avaliarPedido, contaDiasUteis, contaDoDia, diaUtil, diasExtra, distribuir, feriados, pesoCliente, saldoFerias, semanasLivres, somaDiasUteis, sugerirRedistribuicao } from "./equipa.js";
 
 const h = (hh, mm = 0) => Date.UTC(2027, 0, 12, hh, mm);
 const pessoas = [
@@ -176,5 +177,35 @@ describe("Peso das carteiras e distribuição", () => {
 
   it("sem colegas não distribui nada", () => {
     expect(distribuir(carteira, [])).toEqual({ itens: [], cargas: [] });
+  });
+});
+
+describe("pedidos já feitos, semanas livres e sugestão de redistribuição", () => {
+  const p = (user_id, inicio, fim, pedido_em, estado = "pedido") => ({ id: user_id + inicio, user_id, inicio, fim, pedido_em, estado });
+  it("o primeiro a pedir fica verde e o segundo vermelho, até o segundo ser aprovado por exceção", () => {
+    const a = p("andre", "2027-08-09", "2027-08-20", "2027-01-10T10:00:00Z"), b = p("barbara", "2027-08-16", "2027-08-20", "2027-01-11T10:00:00Z");
+    const cor = (pedido, ferias) => avaliarPedido({ pedido, ferias, pessoas, diaDoPedido: "2027-01-10" }).semaforo;
+    expect([cor(a, [a, b]), cor(b, [a, b])]).toEqual(["verde", "vermelho"]);
+    expect(cor(a, [a, { ...b, estado: "aprovado" }])).toBe("vermelho");
+  });
+  it("propõe as semanas verdes mais próximas, antes e depois", () => {
+    const pedido = { user_id: "andre", inicio: "2027-08-16", fim: "2027-08-20" };
+    const ferias = [aprovado("barbara", "2027-08-09", "2027-08-20")];
+    expect(semanasLivres({ pedido, pessoas, ferias, hoje: "2027-01-12" }).map((x) => x.inicio)).toEqual(["2027-08-02", "2027-08-23"]);
+  });
+  it("passa os clientes só a colegas presentes e deixa os que já têm outro gestor presente", () => {
+    const gls = ["a", "b", "c", "d"].map((user_id) => ({ user_id, funcao: "gl" })).concat({ user_id: "x", funcao: "closer" });
+    const linhas = [
+      { client_id: "1", gestores: ["a"], novas: 60, chamadas: 200 }, { client_id: "2", gestores: ["a"], novas: 60, chamadas: 100 },
+      { client_id: "3", gestores: ["a", "b"], novas: 10, chamadas: 10 }, { client_id: "4", gestores: ["b"], novas: 5, chamadas: 5 },
+    ];
+    const r = sugerirRedistribuicao({ ausente: "a", inicio: "2027-08-09", fim: "2027-08-20", pessoas: gls, linhas, ferias: [aprovado("d", "2027-08-18", "2027-08-19")] });
+    expect(r.itens.map((i) => i.client_id).sort()).toEqual(["1", "2"]);
+    // Dois pesados: um para cada colega presente.
+    expect(r.itens.map((i) => i.para_user_id).sort()).toEqual(["b", "c"]);
+  });
+  it("o servidor usa exatamente as mesmas regras", () => {
+    const ler = (u) => readFileSync(new URL(u, import.meta.url), "utf8");
+    expect(ler("../../../supabase/functions/equipa-ferias/equipa.js")).toBe(ler("./equipa.js"));
   });
 });

@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { sb } from "./supabase.js";
 import { initials } from "./lib/format.js";
-import { FUNCOES } from "./lib/equipa.js";
+import { FUNCOES } from "./lib/equipaTextos.js";
 import { equipaMeuAcesso } from "./lib/equipaApi.js";
 import { forgetDevice } from "./lib/push.js";
 import VersaoNova from "./ui/VersaoNova.jsx";
@@ -47,7 +47,7 @@ export default function ShellOperacoes({ access }) {
       </nav>
       <main>
         <Suspense fallback={<div className="sub" style={{ padding: 24 }}>A carregar…</div>}>
-          {view === "equipa-opera" && <EquipaOpera me={profile.id} acesso={acesso} />}
+          {view === "equipa-opera" && <EquipaOpera me={profile.id} acesso={acesso} onMudou={refrescar} />}
           {view === "clientes" && <ClientesOperacoes me={profile.id} />}
         </Suspense>
       </main>

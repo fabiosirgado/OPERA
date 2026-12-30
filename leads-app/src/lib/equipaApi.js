@@ -1,7 +1,9 @@
 // Dados do módulo Equipa. As leituras passam pelo RLS; o que o RLS não dá (nomes, primeiro sinal do dia, número de
 // clientes) vem de funções equipa_* no servidor, que voltam a verificar quem chama.
-import { sb } from "../supabase.js";
-import { atividadeNoDia, diaUtil, diasExtra, emLisboa, somaDias } from "./equipa.js";
+import { sb, SUPABASE_URL } from "../supabase.js";
+import { sessionEnded } from "./api.js";
+import { diaUtil, diasExtra, somaDias } from "./equipa.js";
+import { atividadeNoDia, emLisboa } from "./equipaTextos.js";
 
 const must = async (query) => {
   const { data, error } = await query;
@@ -18,7 +20,7 @@ export async function visaoGeral({ me, admin, agora = Date.now() }) {
   const { dia: hoje, hora } = emLisboa(agora);
   const ano = +hoje.slice(0, 4);
   const mesAnterior = `${somaDias(`${hoje.slice(0, 7)}-01`, -1).slice(0, 7)}-01`;
-  const [config, fichas, pessoasHoje, ferias, faltas, horas, meses, atividades, convidados, filhos] = await Promise.all([
+  const [config, fichas, pessoasHoje, ferias, faltas, horas, meses, atividades, convidados, filhos, redist] = await Promise.all([
     must(sb.from("equipa_config").select("*").eq("id", 1).single()),
     must(sb.from("equipa_fichas").select("user_id,funcao,nivel,data_entrada,data_nascimento,dias_ferias_ano,hora_inicio,hora_fim").eq("ativo", true)),
     must(sb.rpc("equipa_pessoas_hoje")),
@@ -32,6 +34,7 @@ export async function visaoGeral({ me, admin, agora = Date.now() }) {
     // O admin vê o nome dos filhos; a pessoa de Operações recebe só os dias, sem o motivo.
     admin ? must(sb.from("equipa_filhos").select("user_id,primeiro_nome,data_nascimento"))
       : Promise.all([ano, ano + 1].map((a) => must(sb.rpc("equipa_dias_filhos", { p_ano: a })))).then((r) => r.flat()),
+    admin ? must(sb.from("equipa_redistribuicoes").select("id,ausente_id,inicio,fim,equipa_redistribuicao_itens(client_id)").eq("estado", "sugerida").gte("fim", hoje).order("inicio")) : [],
   ]);
   const info = new Map(pessoasHoje.map((p) => [p.user_id, p]));
   const pessoas = fichas.map((f) => {
@@ -47,14 +50,102 @@ export async function visaoGeral({ me, admin, agora = Date.now() }) {
   return {
     hoje, hora, ano, mesAnterior, config, pessoas, ferias, faltas,
     porAprovar: {
-      ferias: ferias.filter((f) => minha(f) && (f.estado === "pedido" || (admin && f.estado === "excecao_pendente"))),
+      // Um pedido com outras datas propostas está à espera da resposta da pessoa.
+      ferias: ferias.filter((f) => minha(f) && !f.proposta_inicio && (f.estado === "pedido" || (admin && f.estado === "excecao_pendente"))),
       faltas: faltas.filter((f) => minha(f) && f.estado === "por_decidir"),
       horas: horas.filter(minha),
+      redist: redist.filter((r) => r.equipa_redistribuicao_itens.length > 0),
     },
     confirmados: new Set(meses.map((m) => m.user_id)),
     atividades: atividades.filter((a) => atividadeNoDia(a, hoje)).map((a) => ({ ...a, convidados: convidados.filter((c) => c.atividade_id === a.id) }))
       .sort((a, b) => emLisboa(a.inicio).hora.localeCompare(emLisboa(b.inicio).hora)),
   };
+}
+
+// ---------- Férias e faltas: a função equipa-ferias calcula a cor e grava
+async function feriasFn(payload) {
+  const { data: s } = await sb.auth.getSession();
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/equipa-ferias`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${s.session?.access_token ?? ""}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) await sessionEnded();
+  if (!res.ok) throw new Error(body.error || "Não foi possível concluir o pedido.");
+  return body;
+}
+export const feriasAvaliar = (p) => feriasFn({ action: "avaliar", ...p });
+export const feriasPedir = (inicio, fim) => feriasFn({ action: "pedir", inicio, fim });
+export const feriasCancelar = (id) => feriasFn({ action: "cancelar", id });
+export const feriasDecidir = (id, decisao) => feriasFn({ action: "decidir", id, decisao });
+export const feriasPropor = (id, inicio, fim) => feriasFn({ action: "propor", id, inicio, fim });
+export const feriasResponder = (id, aceita) => feriasFn({ action: "responder", id, aceita });
+
+const PASTA = "equipa-documentos";
+async function guardaComprovativo(userId, ficheiro) {
+  if (ficheiro.size > 10 * 1024 * 1024) throw new Error("O ficheiro tem mais de 10 MB.");
+  const ext = (ficheiro.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || "bin").toLowerCase();
+  const path = `${userId}/comprovativos/${crypto.randomUUID()}.${ext}`;
+  await must(sb.storage.from(PASTA).upload(path, ficheiro, { contentType: ficheiro.type || undefined }));
+  return path;
+}
+export async function faltaAvisar({ para, ficheiro, ...falta }) {
+  const comprovativo_path = ficheiro ? await guardaComprovativo(para, ficheiro) : null;
+  return feriasFn({ action: "faltar", ...falta, user_id: para, comprovativo_path });
+}
+export const faltaComprovativo = async (f, ficheiro) =>
+  feriasFn({ action: "comprovativo", id: f.id, path: await guardaComprovativo(f.user_id, ficheiro) });
+export async function faltaDecidir(id, estado) {
+  const r = await must(sb.from("equipa_faltas").update({ estado }).eq("id", id).select("id"));
+  if (!r.length) throw new Error("Não foi possível decidir esta falta.");
+}
+// Link privado do comprovativo, válido por um minuto.
+export const comprovativoUrl = async (path) => (await must(sb.storage.from(PASTA).createSignedUrl(path, 60))).signedUrl;
+
+// O meu espaço: só dados da própria pessoa.
+export async function meuEspaco(me) {
+  const { dia: hoje } = emLisboa(Date.now());
+  const [ficha, filhos, ferias, faltas] = await Promise.all([
+    must(sb.from("equipa_fichas").select("*").eq("user_id", me).single()),
+    must(sb.from("equipa_filhos").select("primeiro_nome,data_nascimento").eq("user_id", me)),
+    must(sb.from("equipa_ferias").select("*").eq("user_id", me).gte("fim", `${hoje.slice(0, 4)}-01-01`).order("inicio")),
+    must(sb.from("equipa_faltas").select("*").eq("user_id", me).gte("dia", somaDias(hoje, -60)).order("dia", { ascending: false })),
+  ]);
+  return { hoje, ficha, filhos, ferias, faltas };
+}
+
+const pessoasAtivas = async () => {
+  const [fichas, nomes] = await Promise.all([
+    must(sb.from("equipa_fichas").select("user_id,funcao,hora_inicio,hora_fim").eq("ativo", true)), must(sb.rpc("equipa_pessoas_hoje"))]);
+  return fichas.map((f) => ({ ...f, nome: nomes.find((n) => n.user_id === f.user_id)?.nome || "Sem nome" })).sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+};
+
+// Férias: mapa, pedidos por decidir e redistribuições.
+export async function feriasGestao() {
+  const { dia: hoje } = emLisboa(Date.now());
+  const [pessoas, ferias, redist, linhas] = await Promise.all([
+    pessoasAtivas(),
+    must(sb.from("equipa_ferias").select("*").in("estado", ["pedido", "aprovado", "excecao_pendente"]).gte("fim", `${hoje.slice(0, 4)}-01-01`).order("pedido_em")),
+    must(sb.from("equipa_redistribuicoes").select("*,equipa_redistribuicao_itens(client_id,para_user_id,peso)").in("estado", ["sugerida", "aprovada", "ativa"]).gte("fim", hoje).order("inicio")),
+    must(sb.rpc("equipa_carga_clientes")),
+  ]);
+  return { hoje, pessoas, linhas, ferias: ferias.filter((f) => pessoas.some((p) => p.user_id === f.user_id)),
+    redist: redist.map(({ equipa_redistribuicao_itens: itens, ...r }) => ({ ...r, itens })) };
+}
+export const redistribuicaoAprovar = (id, itens) =>
+  must(sb.rpc("equipa_redistribuicao_aprovar", { p_id: id, p_itens: itens.map(({ client_id, para_user_id }) => ({ client_id, para_user_id })) }));
+
+// Lista de faltas dos últimos 60 dias em diante, e as que ainda não têm decisão.
+export async function faltasGestao() {
+  const { dia: hoje } = emLisboa(Date.now());
+  const [pessoas, faltas] = await Promise.all([pessoasAtivas(),
+    must(sb.from("equipa_faltas").select("*").or(`dia.gte.${somaDias(hoje, -60)},estado.in.(por_decidir,comprovativo_pedido)`).order("dia", { ascending: false }))]);
+  return { hoje, pessoas, faltas };
 }
 
 // ---------- Clientes e acessos (nível Operações)

@@ -30,3 +30,34 @@
 .eq-ausente{color:var(--pinText)}
 .eq-atraso{color:var(--orangeText);font-weight:600}
 .eq-fora,.eq-folga{color:var(--mute2)}
+.eq-panel p{margin:0;font-size:13px;color:var(--mute)}
+.eq-panel p b{color:var(--text)}
+.eq-nota{padding:10px 12px;font-size:13px}
+.btn.eq-perigo{border-color:var(--redText);color:var(--redText);font-weight:600}
+.btn.eq-anexo{border-style:dashed;overflow-wrap:anywhere}
+.eq-cor{border-radius:8px;padding:8px 10px;font-size:13px}
+.eq-cor.ok{background:var(--greenSoft);color:var(--greenText)}
+.eq-cor.no{background:var(--redSoft);color:var(--redText)}
+.eq-espaco{display:flex;flex-direction:column;gap:14px;max-width:560px;width:100%}
+.eq-dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.eq-mapa{min-width:680px;display:grid;gap:6px;align-items:center}
+.eq-w{height:32px;border-radius:6px;background:#F1F5F9}
+.eq-w.ok{background:#10B981}.eq-w.pe{background:#F59E0B}.eq-w.no{background:#E24B4A}
+.eq-h{font-size:11px;color:var(--mute);text-align:center}
+.eq-outros{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--mute);border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.eq-legenda{margin-left:auto;display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--mute)}
+.eq-legenda span{display:inline-flex;align-items:center;gap:6px}
+.eq-legenda .eq-w{width:14px;height:14px;border-radius:4px}
+.eq-tbl .eq-redist{min-width:420px}
+.eq-redist td:last-child small{display:block;font-size:12px;color:var(--mute);text-align:right;margin-bottom:4px}
+.eq-cli{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:3px 0}
+.eq-cli select{min-height:36px;border:1px solid var(--line2);border-radius:8px;padding:0 8px;background:#fff}
+.eq-peso{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px}
+.eq-peso.pesado{background:var(--redSoft);color:var(--redText)}
+.eq-peso.medio{background:var(--pin);color:var(--pinText)}
+.eq-peso.leve{background:var(--greenSoft);color:var(--greenText)}
+.eq-barra{height:8px;min-width:90px;border-radius:999px;background:var(--line);overflow:hidden;display:flex}
+.eq-barra i:first-child{background:var(--navy2)}
+.eq-barra i:last-child{background:#F59E0B}
+.eq-form{display:flex;flex-direction:column;gap:12px}
+.eq-form>.btn{justify-content:center;text-align:center}

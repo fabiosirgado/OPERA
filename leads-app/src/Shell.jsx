@@ -376,7 +376,7 @@ export default function Shell({ access }) {
         {view === "whatsapp" && role === "admin" && <WhatsApp />}
         {view === "clientes" && <Clientes profile={profile} onRefsChanged={ctx.onRefsChanged} />}
         {view === "equipa" && <Equipa profile={profile} client={myClient} />}
-        {view === "equipa-opera" && equipaAcesso && <EquipaOpera me={profile.id} acesso={equipaAcesso} />}
+        {view === "equipa-opera" && equipaAcesso && <EquipaOpera me={profile.id} acesso={equipaAcesso} onMudou={loadEquipa} />}
         {view === "privacidade" && <Privacidade />}
         {view === "admin" && adminNivel && <AdminDashboard nivel={adminNivel} onOpenLead={ctx.onOpenLead} onOpenMatch={ctx.onOpenMatch} />}
         </Suspense>
