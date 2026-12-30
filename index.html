@@ -250,6 +250,31 @@ header.nav.scrolled{
   -webkit-background-clip:text;background-clip:text;color:transparent;
 }
 
+/* ---------- PLACAR (dados do OPERA Leads) ---------- */
+.placar{background:var(--navy-950);padding:56px 0 0;position:relative;}
+.placar-card{
+  max-width:760px;margin:0 auto;background:var(--glass);border:1px solid var(--glass-border);
+  border-radius:var(--radius-lg);padding:30px 32px;
+}
+.placar-status{display:flex;align-items:center;gap:10px;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-300);margin-bottom:22px;}
+.placar-dot{width:9px;height:9px;border-radius:50%;background:#3ddc84;animation:placarPulse 1.6s infinite;}
+.placar.fechado .placar-dot{background:var(--ink-600);animation:none;}
+@keyframes placarPulse{0%,100%{opacity:1}50%{opacity:.25}}
+.placar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;}
+.placar-num{background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius-md);padding:22px 24px;}
+.placar-num .v{font-family:'Archivo',sans-serif;font-weight:900;font-size:clamp(34px,6vw,54px);line-height:1.05;color:#fff;font-variant-numeric:tabular-nums;}
+.placar-num.q .v{color:var(--blue-400);}
+.placar-num .k{margin-top:8px;font-size:14.5px;color:var(--ink-300);}
+.placar-dia{margin-top:20px;font-size:15.5px;color:#fff;font-weight:600;}
+.placar-ticker{margin-top:14px;padding-top:14px;border-top:1px solid var(--glass-border);font-size:14.5px;color:var(--ink-300);min-height:22px;transition:opacity .4s var(--ease);}
+.placar-ticker::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue-400);margin-right:10px;vertical-align:middle;}
+.placar-fonte{margin-top:16px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;color:var(--ink-500);}
+@media (max-width:560px){
+  .placar-card{padding:22px 18px;}
+  .placar-grid{gap:12px;}
+  .placar-num{padding:16px;}
+}
+
 /* ---------- PROBLEM ---------- */
 .problem{background:var(--navy-950);}
 .problem-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:64px;}
@@ -697,6 +722,22 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
     <div class="scroll-cue"><div class="line"></div></div>
   </section>
 
+  <!-- PLACAR: contactos e leads qualificadas, dados reais do OPERA Leads. Só aparece se os dados chegarem. -->
+  <section class="placar" id="placar" hidden aria-label="OPERA SA em números">
+    <div class="container">
+      <div class="placar-card reveal">
+        <div class="placar-status"><span class="placar-dot" aria-hidden="true"></span><span id="placarEstado"></span></div>
+        <div class="placar-grid">
+          <div class="placar-num"><div class="v" id="placarContactos">0</div><div class="k">Contactos feitos</div></div>
+          <div class="placar-num q"><div class="v" id="placarQualificadas">0</div><div class="k">Leads qualificadas</div></div>
+        </div>
+        <div class="placar-dia" id="placarDia"></div>
+        <div class="placar-ticker" id="placarTicker" hidden></div>
+        <div class="placar-fonte">Dados do OPERA Leads · desde outubro de 2026</div>
+      </div>
+    </div>
+  </section>
+
   <!-- PROBLEMA -->
   <section class="section problem" id="problema">
     <div class="container">
@@ -1015,6 +1056,66 @@ if(ticketSection) ticketIo.observe(ticketSection);
 <script>
 (function(){var t=document.getElementById('brandsTrack');if(!t)return;var o=Array.prototype.slice.call(t.children);
 for(var i=0;i<3;i++){o.forEach(function(el){var c=el.cloneNode(true);c.setAttribute('aria-hidden','true');t.appendChild(c);});}})();
+
+// placar: contactos e leads qualificadas (função pública site_placar, só totais agregados)
+(function(){
+  var sec = document.getElementById('placar');
+  if(!sec) return;
+  var URL_PLACAR = 'https://tdxooskqhpncylwmakvv.supabase.co/rest/v1/rpc/site_placar';
+  var CHAVE = 'sb_publishable_6BhmqVMz6sQrNJQS7JF0UA_CU1Gq2nq';
+  var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fmt(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function leadsTxt(n){ return fmt(n) + (n === 1 ? ' lead qualificada' : ' leads qualificadas'); }
+  function contar(el, fim){
+    if(semMovimento){ el.textContent = fmt(fim); return; }
+    var ini = performance.now(), dur = 1600;
+    (function passo(t){
+      var p = Math.min((t - ini) / dur, 1); p = 1 - Math.pow(1 - p, 3);
+      el.textContent = fmt(fim * p);
+      if(p < 1) requestAnimationFrame(passo);
+    })(ini);
+  }
+  function haQuanto(min){
+    if(min < 1) return 'Agora mesmo';
+    if(min < 60) return 'Há ' + min + ' min';
+    return 'Há ' + Math.floor(min / 60) + ' h';
+  }
+  fetch(URL_PLACAR, {method:'POST', headers:{apikey:CHAVE, 'Content-Type':'application/json'}, body:'{}'})
+    .then(function(r){ if(!r.ok) throw new Error('placar'); return r.json(); })
+    .then(function(d){
+      if(!d || !(d.contactos > 0)) return;
+      var aberto = d.em_horario === true;
+      sec.classList.toggle('fechado', !aberto);
+      document.getElementById('placarEstado').textContent = aberto ? 'Ao vivo · equipa em operação' : 'Dia fechado · voltamos no próximo dia útil às 9h';
+      var dia = document.getElementById('placarDia');
+      var c = fmt(d.dia_contactos || 0) + ' contactos', q = leadsTxt(d.dia_qualificadas || 0);
+      if(d.dia_e_hoje && aberto) dia.textContent = 'Hoje: ' + c + ', ' + q;
+      else if(d.dia_e_hoje) dia.textContent = 'Hoje fechámos com ' + c + ' e ' + q;
+      else dia.textContent = 'No último dia útil: ' + c + ' e ' + q;
+      sec.hidden = false;
+      var elC = document.getElementById('placarContactos'), elQ = document.getElementById('placarQualificadas');
+      var obs = new IntersectionObserver(function(es){
+        es.forEach(function(e){
+          if(e.isIntersecting){ contar(elC, d.contactos); contar(elQ, d.qualificadas); obs.disconnect(); }
+        });
+      }, {threshold:0.3});
+      obs.observe(sec);
+      // aviso de lead qualificada: só em horário de serviço (dias úteis, 9h às 19h)
+      var ult = aberto && Array.isArray(d.ultimas) ? d.ultimas : [];
+      if(ult.length){
+        var tk = document.getElementById('placarTicker'), i = 0;
+        var frase = function(u){ return haQuanto(u.minutos) + ', lead qualificada' + (u.zona ? ' em ' + u.zona : ''); };
+        tk.textContent = frase(ult[0]); tk.hidden = false;
+        if(ult.length > 1 && !semMovimento){
+          setInterval(function(){
+            tk.style.opacity = 0;
+            setTimeout(function(){ i = (i + 1) % ult.length; tk.textContent = frase(ult[i]); tk.style.opacity = 1; }, 400);
+          }, 4000);
+        }
+      }
+    })
+    .catch(function(){ /* sem dados, a secção fica escondida */ });
+})();
 </script>
 </body>
 </html>
