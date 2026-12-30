@@ -1,0 +1,32 @@
+/* Módulo Equipa: só o que falta no prototipo.css. */
+.eq-stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.stat.warn small{color:var(--orangeText)}
+.eq-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px;align-items:start}
+.eq-panel{display:flex;flex-direction:column;gap:14px;padding:16px 18px}
+.eq-panel h2{margin:0;font-size:16px}
+.eq-panel .eq-sec{border-top:1px solid var(--line);padding-top:14px}
+.eq-panel .empty{padding:0}
+.eq-item{display:flex;flex-direction:column;gap:8px}
+.eq-item + .eq-item{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.eq-item p{margin:0;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.eq-item p.no{color:var(--redText)}
+.eq-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.eq-head > span{color:var(--mute)}
+.eq-head > .eq-tag{margin-left:auto}
+.eq-tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.eq-head > .eq-tag.ok{background:var(--greenSoft);color:var(--greenText)}
+.eq-head > .eq-tag.no{background:var(--redSoft);color:var(--redText)}
+.eq-head > .eq-tag.pin{background:var(--pin);color:var(--pinText)}
+.eq-line{display:flex;gap:12px}
+.eq-line > b{width:92px;flex:none}
+.eq-line small{display:block;font-size:12px;color:var(--mute2)}
+.eq-tbl{overflow-x:auto}
+.eq-tbl table{width:100%;min-width:680px;border-collapse:collapse}
+.eq-tbl th,.eq-tbl td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.eq-tbl thead th{font-size:12px;color:var(--mute);font-weight:600;padding:8px 10px}
+.eq-tbl tbody tr:last-child > *{border-bottom:0}
+.eq-tbl tbody th{background:none;color:inherit;font-size:inherit}
+.eq-presente{color:var(--greenText)}
+.eq-ausente{color:var(--pinText)}
+.eq-atraso{color:var(--orangeText);font-weight:600}
+.eq-fora,.eq-folga{color:var(--mute2)}

@@ -10,7 +10,8 @@ const STATE = {
   desativado: <span className="state off">Desativado</span>,
 };
 
-export function UserTable({ users, me, manage, onChange }) {
+// soConvites: só reenvia e cancela convites, sem desativar nem reativar pessoas.
+export function UserTable({ users, me, manage, soConvites, onChange }) {
   const [run, busy] = useAction();
   const act = async (fn, ok) => { if (await run(fn, ok)) onChange(); };
 
@@ -38,7 +39,7 @@ export function UserTable({ users, me, manage, onChange }) {
                         <button type="button" className="link" disabled={busy}
                           onClick={() => confirm(`Cancelar o convite de ${u.email}?`) && act(() => cancelInvite(u.id), "Convite cancelado")}>Cancelar</button>
                       </>
-                    ) : u.leads_status === "ativo" ? (
+                    ) : soConvites ? null : u.leads_status === "ativo" ? (
                       <button type="button" className="link" disabled={busy}
                         onClick={() => confirm(`Desativar ${u.full_name || u.email}? Deixa de conseguir entrar e as leads de que é responsável ficam sem responsável.`)
                           && act(() => setUserStatus(u.id, "desativado"), "Utilizador desativado")}>Desativar</button>

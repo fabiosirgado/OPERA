@@ -8,6 +8,7 @@ import NewLeadAlerts from "./ui/NewLeadAlerts.jsx";
 import AppSetup from "./ui/AppSetup.jsx";
 import VersaoNova from "./ui/VersaoNova.jsx";
 import { forgetDevice } from "./lib/push.js";
+import { equipaMeuAcesso } from "./lib/equipaApi.js";
 import { matchEstado } from "./lib/matchesApi.js";
 import { MatchModal } from "./ui/matchBits.jsx";
 import { NavTelemovel } from "./ui/NavTelemovel.jsx";
@@ -19,6 +20,7 @@ import { LabelsModal, NewLeadModal, StageModal } from "./screens/smallModals.jsx
 // Ecrãs menos usados: só se carregam quando se abrem, para o Leads abrir mais depressa.
 const Clientes = lazy(() => import("./screens/Clientes.jsx"));
 const Equipa = lazy(() => import("./screens/Equipa.jsx"));
+const EquipaOpera = lazy(() => import("./screens/equipa/EquipaOpera.jsx"));
 const Privacidade = lazy(() => import("./screens/Privacidade.jsx"));
 const ImportExport = lazy(() => import("./screens/ImportExport.jsx"));
 const Dashboard = lazy(() => import("./screens/Dashboard.jsx"));
@@ -47,6 +49,15 @@ export default function Shell({ access }) {
     if (!opera) { setAdminNivel(null); return; }
     sb.rpc("opera_admin_meu_nivel").then(({ data }) => setAdminNivel(data?.nivel || null), () => setAdminNivel(null));
   }, [opera]);
+  // Equipa: para quem tem ficha ativa, e para o admin. undefined: ainda a perguntar; null: sem acesso.
+  const [equipaAcesso, setEquipaAcesso] = useState(undefined);
+  const loadEquipa = useCallback(() => { if (opera) equipaMeuAcesso().then(setEquipaAcesso, () => setEquipaAcesso((a) => a ?? null)); else setEquipaAcesso(null); }, [opera]);
+  useEffect(() => {
+    loadEquipa();
+    if (!opera) return undefined;
+    const t = setInterval(() => { if (document.visibilityState === "visible") loadEquipa(); }, 60_000);
+    return () => clearInterval(t);
+  }, [opera, loadEquipa]);
   // Dashboard de Setting: a equipa OPERA vê sempre; um cliente só o vê se for de setting (ver clientCfg, mais abaixo).
   const [clienteSetting, setClienteSetting] = useState(false);
   // Matches: a equipa OPERA vê sempre; o cliente só quando a OPERA lhe liga os matches.
@@ -64,12 +75,14 @@ export default function Shell({ access }) {
   const conversasMatch = !opera && Boolean(matchInfo?.ativo);
   const comMatches = matchInfo?.ativo ? [["matches", "Matches"]] : [];
   const items = opera
-    ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ...comMatches, ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
+    ? [["pipeline", "Pipeline geral"], ["fila", "Fila"], ["hoje", "Hoje"], ["conversas", "Conversas"], ...comMatches, ["dash", "Dashboard"], ["setting", "Dashboard de Setting"], ...(equipaAcesso ? [["equipa-opera", "Equipa"]] : []), ...(adminNivel ? [["admin", "Dashboard Admin"]] : []), ["io", "Importar e exportar"], ["entradas", "Entradas automáticas"], ["clientes", "Clientes e acessos"], ...(role === "admin" ? [["whatsapp", "WhatsApp"], ["privacidade", "Privacidade e RGPD"]] : [])]
     : [["pipeline", "As vossas leads"], ...comMatches, ["conversa", conversasMatch ? "Conversas" : "Conversa com a OPERA"], ...(clienteSetting ? [["setting", "Dashboard de Setting"]] : [["dash", "Dashboard"]]), ...(role === "cliente_admin" ? [["equipa", "A minha equipa"]] : [])];
-  const [view, setView] = useState(() => ((opera && read(VIEW_KEY) === "admin") || items.some(([k]) => k === read(VIEW_KEY)) ? read(VIEW_KEY) : items[0][0]));
+  const [view, setView] = useState(() => ((opera && ["admin", "equipa-opera"].includes(read(VIEW_KEY))) || items.some(([k]) => k === read(VIEW_KEY)) ? read(VIEW_KEY) : items[0][0]));
   const go = (v) => { setView(v); write(VIEW_KEY, v); };
   // Sem acesso ao Dashboard Admin (ou retirado): volta ao primeiro ecrã.
   useEffect(() => { if (adminNivel === null && view === "admin") go(items[0][0]); });
+
+  useEffect(() => { if (equipaAcesso === null && view === "equipa-opera") go(items[0][0]); });
 
   // Matches desligados entretanto: volta ao primeiro ecrã.
   useEffect(() => {
@@ -312,6 +325,7 @@ export default function Shell({ access }) {
           {items.map(([k, label]) => (
             <button key={k} type="button" className={view === k ? "on" : ""} aria-current={view === k ? "page" : undefined} onClick={() => { go(k); setMenu(false); }}>
               {label}{k === "hoje" && dueToday > 0 && <span className="badge">{dueToday}</span>}
+              {k === "equipa-opera" && equipaAcesso?.por_aprovar > 0 && <span className="badge" title="Por aprovar">{equipaAcesso.por_aprovar}</span>}
               {k === "pipeline" && newCount > 0 && <span className="badge new" title="Leads novas por pegar">{newCount}</span>}
               {k === "matches" && !opera && matchNovos > 0 && <span className="badge new" title="Matches por ver">{matchNovos}</span>}
               {(k === "conversas" || k === "conversa") && unread > 0 && <span className="badge msg" title="Mensagens por ler">{unread}</span>}
@@ -362,6 +376,7 @@ export default function Shell({ access }) {
         {view === "whatsapp" && role === "admin" && <WhatsApp />}
         {view === "clientes" && <Clientes profile={profile} onRefsChanged={ctx.onRefsChanged} />}
         {view === "equipa" && <Equipa profile={profile} client={myClient} />}
+        {view === "equipa-opera" && equipaAcesso && <EquipaOpera me={profile.id} acesso={equipaAcesso} />}
         {view === "privacidade" && <Privacidade />}
         {view === "admin" && adminNivel && <AdminDashboard nivel={adminNivel} onOpenLead={ctx.onOpenLead} onOpenMatch={ctx.onOpenMatch} />}
         </Suspense>

@@ -3,6 +3,7 @@ import { configError } from "./supabase.js";
 import { LoginScreen, MfaCodeScreen, MfaEnrollScreen, NoAccessScreen, SetPasswordScreen, useAccess } from "./auth/Auth.jsx";
 import { ToastProvider } from "./ui/feedback.jsx";
 import Shell from "./Shell.jsx";
+import ShellOperacoes from "./ShellOperacoes.jsx";
 
 function Gate() {
   const { state, refresh, passwordDone } = useAccess();
@@ -16,7 +17,7 @@ function Gate() {
     case "mfaEnroll": return <MfaEnrollScreen onDone={refresh} />;
     case "mfaCode": return <MfaCodeScreen factorId={state.factorId} onDone={refresh} />;
     case "noAccess": return <NoAccessScreen message={state.message} />;
-    default: return <Shell access={state} />;
+    default: return state.operacoes ? <ShellOperacoes access={state} /> : <Shell access={state} />;
   }
 }
 
