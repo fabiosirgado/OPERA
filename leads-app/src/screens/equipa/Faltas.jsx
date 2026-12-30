@@ -20,7 +20,7 @@ export default function Faltas({ admin, me, pills, onMudou }) {
       <div className="top"><div><h1>Ponto e faltas</h1><div className="sub">Horário da equipa: 9:30 às 18:30, com 1 hora de almoço. O Leads regista sozinho, a pessoa só corrige o que estava errado e confirma o mês. Fábio, Closer e Assistente de Operações marcam o ponto com botões.</div></div></div>
       {pills}
       {erro && <div className="banner orange" role="alert">{erro}</div>}
-      <PontoEquipa />
+      <PontoEquipa me={me} />
       <div className="eq-cols">
         <section className="panel eq-panel">
           <div className="eq-head"><h2>Faltas</h2><button type="button" className="btn sm" style={{ marginLeft: "auto" }} disabled={!d} onClick={() => setRegistar(true)}>Registar falta por alguém</button></div>

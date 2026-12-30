@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HORAS_FORMACAO, TIPOS, contagem, daEmpresa, passosEntrada, pastaDe, resumoPasta } from "../../lib/equipaDocumentos.js";
 import { FUNCOES, conta, diaCurto, junta, primeiroNome } from "../../lib/equipaTextos.js";
-import { documentoApagar, documentoCarregar, documentosGestao, entradaCriar, exameMarcar, fichaGuardar, passoMarcar } from "../../lib/equipaApi.js";
+import { documentoApagar, documentoCarregar, documentoLembrar, documentosGestao, entradaCriar, exameMarcar, fichaGuardar, passoMarcar } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
 import { Modal, useAction } from "../../ui/feedback.jsx";
 import { VerDocumento } from "./VerDocumento.jsx";
@@ -54,6 +54,7 @@ export default function Documentos({ admin, me, pills }) {
 }
 
 function DocEmpresa({ t, doc, d, onCarregar }) {
+  const [run, busy] = useAction();
   const x = doc || daEmpresa(d.docs).find((y) => y.tipo === t.tipo);
   if (!x) return <div className="eq-item"><div className="eq-head"><b>{t.nome}</b></div><p>Ainda não foi carregado.</p><div><button type="button" className="btn sm" onClick={onCarregar}>Carregar</button></div></div>;
   const c = contagem(x, d.pessoas, d.leituras);
@@ -61,7 +62,7 @@ function DocEmpresa({ t, doc, d, onCarregar }) {
     <div className="eq-item">
       <div className="eq-head"><b>{t.nome}</b></div>
       <p>{x.exige === "assinar" ? "Assinado" : "Lido"} por {c.feitas} de {c.total}.{c.faltam.length > 0 && ` Falta: ${junta(c.faltam.map((p) => primeiroNome(p.nome)))}.`}</p>
-      <div className="row" style={{ gap: 12 }}><VerDocumento doc={x} />{onCarregar && <button type="button" className="link" onClick={onCarregar}>Carregar versão nova</button>}</div>
+      <div className="row" style={{ gap: 12 }}><VerDocumento doc={x} />{c.faltam.length > 0 && <button type="button" className="link" disabled={busy} onClick={() => run(() => documentoLembrar(x.id), (r) => r)}>Lembrar quem falta</button>}{onCarregar && <button type="button" className="link" onClick={onCarregar}>Carregar versão nova</button>}</div>
     </div>
   );
 }
@@ -79,6 +80,7 @@ function Pasta({ p, pasta, d, podeFicha, onCarregar, onMudou }) {
       <td>{l.marcado ? `Exame a ${dataAno(l.marcado)}` : l.doc?.validade ? dataAno(l.doc.validade) : l.tipo === "contrato" && l.doc && p.tipo_contrato === "Sem termo" ? "Sem fim" : l.leitura ? dataAno((l.leitura.assinado_em || l.leitura.lido_em).slice(0, 10)) : ""}</td>
       <td><div className="row" style={{ gap: 12 }}>
         {l.doc && <VerDocumento doc={l.doc} />}
+        {l.empresa && l.doc && !l.leitura && p.ativo && p.funcao !== "admin" && podeFicha && <button type="button" className="link" style={{ whiteSpace: "nowrap" }} disabled={busy} onClick={() => run(() => documentoLembrar(l.doc.id, p.user_id), (r) => r)}>{l.doc.exige === "assinar" ? "Pedir assinatura" : "Lembrar"}</button>}
         {!l.empresa && <button type="button" className="link" onClick={() => onCarregar(l.tipo)}>{l.doc ? "Substituir" : "Carregar"}</button>}
         {l.tipo === "aptidao" && !l.doc && <button type="button" className="link" onClick={() => setExame(l.marcado || "")}>{l.marcado ? "Mudar data" : "Marcar exame"}</button>}
         {l.doc && !l.empresa && <button type="button" className="link" disabled={busy} onClick={() => apagar(l.doc)}>Apagar</button>}
@@ -103,7 +105,7 @@ function Pasta({ p, pasta, d, podeFicha, onCarregar, onMudou }) {
         </tbody></table></div>
       {exame !== null && <form className="row" style={{ gap: 8 }} onSubmit={marcar}><label className="f">Dia do exame<input type="date" required min={d.hoje} value={exame} onChange={(e) => setExame(e.target.value)} /></label>
         <button type="submit" className="btn sm primary" disabled={busy}>Marcar exame</button><button type="button" className="btn sm" onClick={() => setExame(null)}>Fechar</button></form>}
-      {p.ativo && p.funcao !== "admin" && <p>{primeiroNome(p.nome)} só vê a própria pasta.</p>}
+      {p.ativo && p.funcao !== "admin" && <p>{primeiroNome(p.nome)} só vê a própria pasta. Recebe aviso quando chega um recibo ou há algo para assinar.</p>}
       {passos.length > 0 && <Passos titulo="Entrada na equipa" passos={passos} pode={podeFicha} onMudou={onMudou} />}
     </section>
   );

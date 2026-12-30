@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Calendario from "./Calendario.jsx";
 import Documentos from "./Documentos.jsx";
 import EspacoPessoal from "./EspacoPessoal.jsx";
@@ -13,9 +13,12 @@ const GESTAO = [["geral", "Visão geral"], ["calendario", "Calendário"], ["feri
   ["pessoas", "Pessoas"], ["regras", "Horas a mais, saídas e regras"]];
 const COLABORADOR = [["espaco", "O meu espaço"], ["calendario", "Calendário"]];
 
-export default function EquipaOpera({ me, acesso, onMudou }) {
+// abrir: separador pedido por um aviso ({ tab }), um objeto novo de cada vez.
+export default function EquipaOpera({ me, acesso, onMudou, abrir }) {
   const tabs = acesso.gere ? [...GESTAO, ...(acesso.tem_ficha ? [COLABORADOR[0]] : [])] : COLABORADOR;
   const [tab, setTab] = useState(tabs[0][0]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (abrir && tabs.some(([k]) => k === abrir.tab)) setTab(abrir.tab); }, [abrir]);
   const geral = tab === "geral" || tab === "pessoas";
   const pills = (
     <div className="pills" role="group" aria-label="Separadores da Equipa">

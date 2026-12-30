@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { diasUteis, somaDias } from "../../lib/equipa.js";
 import { emLisboa, horasMin, pontoManual } from "../../lib/equipaPonto.js";
 import { diaCurto, diaExtenso, nomeMes, primeiroNome } from "../../lib/equipaTextos.js";
-import { mesAntes, pontoGestao, pontoIntervalos } from "../../lib/equipaApi.js";
+import { mesAntes, pontoGestao, pontoIntervalos, pontoLembrar } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
 import { useAction } from "../../ui/feedback.jsx";
 import BarraDia from "./BarraDia.jsx";
@@ -47,7 +47,7 @@ async function resumo(d) {
   }), `resumo_contabilidade_${d.mes.slice(0, 7)}.xlsx`, "Resumo");
 }
 
-export default function PontoEquipa() {
+export default function PontoEquipa({ me }) {
   const [hoje] = useState(() => emLisboa(Date.now()).dia);
   const [mes, setMes] = useState(() => mesAntes(`${hoje.slice(0, 7)}-01`));
   const [lido, setLido] = useState(null);
@@ -99,7 +99,7 @@ export default function PontoEquipa() {
           <div className="eq-tbl"><table className="eq-fecho">
             <thead><tr><th scope="col">Pessoa</th><th scope="col">Dias</th><th scope="col">Atrasos</th><th scope="col">Faltas</th><th scope="col">Confirmação</th></tr></thead>
             <tbody>{pessoas.map((p) => { const m = doMes(d, p); const atrasos = m.dias.filter((x) => x.atraso);
-              return <tr key={p.user_id}><th scope="row">{p.nome}</th><td>{m.dias.length}</td><td title={atrasos.map((x) => diaCurto(x.dia)).join(", ")}>{atrasos.length}</td><td>{m.faltas.length}</td><td className={m.confirmado ? "eq-presente" : "eq-ausente"}>{m.confirmado ? "Confirmado" : "Por confirmar"}</td></tr>; })}</tbody>
+              return <tr key={p.user_id}><th scope="row">{p.nome}</th><td>{m.dias.length}</td><td title={atrasos.map((x) => diaCurto(x.dia)).join(", ")}>{atrasos.length}</td><td>{m.faltas.length}</td><td className={m.confirmado ? "eq-presente" : "eq-ausente"}>{m.confirmado ? "Confirmado" : "Por confirmar"}{!m.confirmado && p.user_id !== me && m.dias.length > 0 && mes < `${hoje.slice(0, 7)}-01` && <button type="button" className="link" style={{ marginLeft: 10 }} disabled={busy} aria-label={`Lembrar ${p.nome}`} onClick={() => run(() => pontoLembrar(p.user_id, mes), (r) => r)}>Lembrar</button>}</td></tr>; })}</tbody>
           </table></div>
         )}
         <div className="row" style={{ gap: 8 }}>

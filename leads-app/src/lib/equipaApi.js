@@ -256,6 +256,10 @@ export async function documentoApagar(doc) {
   if (doc.path) await must(sb.storage.from(PASTA).remove([doc.path]));
 }
 export const exameMarcar = (userId, dia) => must(sb.from("equipa_documentos").insert({ user_id: userId, tipo: "aptidao", titulo: "Ficha de aptidão médica", marcado_para: dia }));
+// Lembretes: no máximo um por dia a cada pessoa. Devolve o texto a mostrar.
+const lembrar = async (p) => { const n = await must(sb.rpc("equipa_lembrar", p)); return n === 0 ? "Já foi lembrado hoje" : n === 1 ? "Lembrete enviado" : `Lembrete enviado a ${n} pessoas`; };
+export const documentoLembrar = (id, userId) => lembrar({ p_tipo: "documento", p_id: id, p_user: userId || null });
+export const pontoLembrar = (userId, mes) => lembrar({ p_tipo: "ponto", p_user: userId, p_mes: mes });
 export const documentoConfirmar = (id, nome) => must(sb.rpc("equipa_documento_confirmar", { p_id: id, p_nome: nome || null }));
 export const entradaCriar = (v) => must(sb.rpc("equipa_entrada_criar", { p_user: v.user_id, p_funcao: v.funcao, p_entrada: v.entrada, p_contrato: v.contrato, p_experimental: v.experimental || null, p_nascimento: v.nascimento || null }));
 export const passoMarcar = (id, feito) => must(sb.rpc("equipa_passo_marcar", { p_id: id, p_feito: feito }));

@@ -52,6 +52,7 @@ export default function Shell({ access }) {
   }, [opera]);
   // Equipa: para quem tem ficha ativa, e para o admin. undefined: ainda a perguntar; null: sem acesso.
   const [equipaAcesso, setEquipaAcesso] = useState(undefined);
+  const [equipaAbrir, setEquipaAbrir] = useState(null);
   const loadEquipa = useCallback(() => { if (opera) equipaMeuAcesso().then(setEquipaAcesso, () => setEquipaAcesso((a) => a ?? null)); else setEquipaAcesso(null); }, [opera]);
   useEffect(() => {
     loadEquipa();
@@ -289,6 +290,8 @@ export default function Shell({ access }) {
       go("admin");
       return;
     }
+    // Aviso do módulo Equipa: ?equipa=<separador>
+    if (opera && params.get("equipa")) { setEquipaAbrir({ tab: params.get("equipa") }); go("equipa-opera"); return; }
     const id = params.get("lead");
     const chat = params.get("conversa");
     const match = params.get("match");
@@ -378,7 +381,7 @@ export default function Shell({ access }) {
         {view === "whatsapp" && role === "admin" && <WhatsApp />}
         {view === "clientes" && <Clientes profile={profile} onRefsChanged={ctx.onRefsChanged} />}
         {view === "equipa" && <Equipa profile={profile} client={myClient} />}
-        {view === "equipa-opera" && equipaAcesso && <EquipaOpera me={profile.id} acesso={equipaAcesso} onMudou={loadEquipa} />}
+        {view === "equipa-opera" && equipaAcesso && <EquipaOpera me={profile.id} acesso={equipaAcesso} onMudou={loadEquipa} abrir={equipaAbrir} />}
         {view === "privacidade" && <Privacidade />}
         {view === "admin" && adminNivel && <AdminDashboard nivel={adminNivel} onOpenLead={ctx.onOpenLead} onOpenMatch={ctx.onOpenMatch} />}
         </Suspense>

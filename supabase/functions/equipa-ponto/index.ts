@@ -6,6 +6,7 @@
 //                                                 dia: um dia anterior que acabou de ser corrigido com os botões
 //   responder  { inicio, tipo, descricao? }       o que foi uma pausa minha: pausa | almoco | fora_leads
 //   equipa     {}                                 a gestão atualiza o ponto de toda a equipa
+// Com a chave x-opera-secret (só a base de dados), faz o mesmo que equipa.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import { diasExtra, somaDias } from "./equipa.js";
 import { emLisboa, montarDia, perguntaDoDia, pontoManual } from "./equipaPonto.js";
@@ -94,7 +95,23 @@ Deno.serve(async (req) => {
   }
 });
 
+async function base() {
+  const [regras, fichas] = await Promise.all([
+    must(admin.from("equipa_config").select("*").eq("id", 1).single()),
+    must(admin.from("equipa_fichas").select("user_id,funcao,hora_inicio,hora_fim,data_nascimento").eq("ativo", true)),
+  ]);
+  return { regras, fichas };
+}
+
 async function handle(req: Request): Promise<unknown> {
+  // A base de dados pede para pôr o ponto de todos em dia antes do report das 19h.
+  const segredo = req.headers.get("x-opera-secret");
+  if (segredo) {
+    if (await must(admin.rpc("leads_inbound_verify", { p_secret: segredo })) !== true) throw new Aviso("Chave inválida.", 401);
+    const { regras, fichas } = await base();
+    await Promise.all(fichas.map((f: Linha) => atualizar(f, regras)));
+    return { ok: true };
+  }
   const authorization = req.headers.get("Authorization") ?? "";
   const { data: auth, error } = await admin.auth.getUser(authorization.replace(/^Bearer\s+/i, ""));
   if (error || !auth.user) throw new Aviso("Sessão inválida.", 401);
@@ -104,10 +121,7 @@ async function handle(req: Request): Promise<unknown> {
   if (!acesso) throw new Aviso("Só para a equipa OPERA.", 403);
   let b: Linha;
   try { b = await req.json(); } catch { throw new Aviso("Pedido inválido."); }
-  const [regras, fichas] = await Promise.all([
-    must(admin.from("equipa_config").select("*").eq("id", 1).single()),
-    must(admin.from("equipa_fichas").select("user_id,funcao,hora_inicio,hora_fim,data_nascimento").eq("ativo", true)),
-  ]);
+  const { regras, fichas } = await base();
   const minha = fichas.find((f: Linha) => f.user_id === eu);
 
   const responde = async (r: Linha) => {
