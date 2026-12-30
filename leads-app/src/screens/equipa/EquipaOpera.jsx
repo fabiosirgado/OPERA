@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Calendario from "./Calendario.jsx";
+import Documentos from "./Documentos.jsx";
 import EspacoPessoal from "./EspacoPessoal.jsx";
 import Faltas from "./Faltas.jsx";
 import HorasRegras from "./HorasRegras.jsx";
@@ -25,13 +26,8 @@ export default function EquipaOpera({ me, acesso, onMudou }) {
   if (acesso.gere && tab === "ferias") return <Ferias admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
   if (acesso.gere && tab === "ponto") return <Faltas admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
   if (acesso.gere && tab === "regras") return <HorasRegras admin={acesso.admin} me={me} pills={pills} onMudou={onMudou} />;
+  if (acesso.gere && tab === "documentos") return <Documentos admin={acesso.admin} me={me} pills={pills} />;
   if (tab === "calendario") return <Calendario me={me} gere={acesso.gere} pills={pills} />;
   if (tab === "espaco" && acesso.tem_ficha) return <EspacoPessoal me={me} acesso={acesso} pills={pills} onMudou={onMudou} />;
-  return (
-    <>
-      <div className="top"><div><h1>{tabs.find(([k]) => k === tab)[1]}</h1></div></div>
-      {pills}
-      <div className="panel"><div className="empty" style={{ padding: 0 }}>Em construção.</div></div>
-    </>
-  );
+  return null;
 }

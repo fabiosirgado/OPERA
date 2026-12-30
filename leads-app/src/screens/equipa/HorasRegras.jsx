@@ -5,11 +5,12 @@ import { horasAnular, horasGestao, horasPedir } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
 import { useAction } from "../../ui/feedback.jsx";
 import { HorasAMais } from "./Decisoes.jsx";
+import Saidas from "./Saidas.jsx";
 
 const TEMPOS = [30, 60, 90, 120, 180, 240];
 const VAZIO = { user_id: "", dia: "", minutos: 60, compensacao: "tempo", motivo: "" };
 
-// Horas a mais. As saídas, o equipamento e as datas do Fábio chegam no bloco 5.
+// Horas a mais. As saídas, o equipamento e as datas do Fábio estão em Saidas.jsx.
 export default function HorasRegras({ admin, me, pills, onMudou }) {
   const [d, setD] = useState(null);
   const [erro, setErro] = useState("");
@@ -59,8 +60,8 @@ export default function HorasRegras({ admin, me, pills, onMudou }) {
               <button type="button" className="link" style={{ marginLeft: "auto" }} disabled={busy} onClick={async () => { if (confirm("Anular este pedido?")) { await run(() => horasAnular(p.id), "Pedido anulado"); load(); } }}>Anular</button></div><p>{p.motivo}</p></div>
           ))}</div></>}
         </section>
-        <section className="panel eq-panel"><h2>Saídas, equipamento e datas do Fábio</h2><div className="empty">Em construção.</div></section>
       </div>
+      <Saidas admin={admin} me={me} />
     </>
   );
 }

@@ -6,6 +6,7 @@ import { errorText } from "../../lib/format.js";
 import { useAction } from "../../ui/feedback.jsx";
 import { Cor, Datas, Falta, pronta, useAvaliacao } from "./Decisoes.jsx";
 import FormFalta from "./FormFalta.jsx";
+import MeusDocumentos from "./MeusDocumentos.jsx";
 import MeuPonto from "./MeuPonto.jsx";
 
 const ESTADO = { pedido: ["Por decidir", "pin"], excecao_pendente: ["À espera do Fábio", "pin"], aprovado: ["Aprovado", "ok"], recusado: ["Recusado", "no"] };
@@ -53,6 +54,7 @@ export default function EspacoPessoal({ me, acesso, pills, onMudou }) {
             <button type="submit" className="btn primary" disabled={busy || !pronta(cor)}>Enviar pedido {quem}</button>
           </form>
         </section>
+        <MeusDocumentos me={me} hoje={d.hoje} />
         {pedidos.length > 0 && (
           <section className="panel eq-panel">
             <h2>As minhas férias</h2>

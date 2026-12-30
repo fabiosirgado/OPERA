@@ -102,13 +102,14 @@ export const feriasPropor = (id, inicio, fim) => feriasFn({ action: "propor", id
 export const feriasResponder = (id, aceita) => comGoogle(feriasFn({ action: "responder", id, aceita }));
 
 const PASTA = "equipa-documentos";
-async function guardaComprovativo(userId, ficheiro) {
+async function guardaFicheiro(pasta, ficheiro) {
   if (ficheiro.size > 10 * 1024 * 1024) throw new Error("O ficheiro tem mais de 10 MB.");
   const ext = (ficheiro.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || "bin").toLowerCase();
-  const path = `${userId}/comprovativos/${crypto.randomUUID()}.${ext}`;
+  const path = `${pasta}/${crypto.randomUUID()}.${ext}`;
   await must(sb.storage.from(PASTA).upload(path, ficheiro, { contentType: ficheiro.type || undefined }));
   return path;
 }
+const guardaComprovativo = (userId, ficheiro) => guardaFicheiro(`${userId}/comprovativos`, ficheiro);
 export async function faltaAvisar({ para, ficheiro, ...falta }) {
   const comprovativo_path = ficheiro ? await guardaComprovativo(para, ficheiro) : null;
   return feriasFn({ action: "faltar", ...falta, user_id: para, comprovativo_path });
@@ -219,3 +220,62 @@ export const horasAnular = (id) => must(sb.from("equipa_horas_pedidos").delete()
 export const equipaClientes = () => must(sb.rpc("equipa_clientes"));
 export const equipaClienteUtilizadores = (id) => must(sb.rpc("equipa_cliente_utilizadores", { p_client: id }));
 export const equipaCriarCliente = ({ nome, cor, alias }) => must(sb.rpc("equipa_criar_cliente", { p_nome: nome, p_cor: cor, p_alias: alias }));
+
+// ---------- Documentos, entradas e saídas
+const fichasTodas = async () => {
+  const [fichas, nomes] = await Promise.all([must(sb.from("equipa_fichas").select("*")), must(sb.rpc("equipa_convites"))]);
+  return fichas.map((f) => { const n = nomes.find((x) => x.user_id === f.user_id); return { ...f, nome: n?.nome || "Sem nome", entrou: Boolean(n?.entrou) }; })
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+};
+export async function documentosGestao() {
+  const [pessoas, docs, leituras, passos, candidatos] = await Promise.all([fichasTodas(),
+    must(sb.from("equipa_documentos").select("*").is("arquivado_em", null)), must(sb.from("equipa_documento_leituras").select("*")),
+    must(sb.from("equipa_passos").select("*").eq("processo", "entrada")), must(sb.rpc("equipa_candidatos"))]);
+  return { hoje: emLisboa(Date.now()).dia, pessoas, docs, leituras, passos, candidatos };
+}
+export async function meusDocumentos(me) {
+  const [docs, leituras] = await Promise.all([must(sb.from("equipa_documentos").select("*").is("arquivado_em", null).or(`user_id.eq.${me},user_id.is.null`)),
+    must(sb.from("equipa_documento_leituras").select("*").eq("user_id", me))]);
+  return { docs, leituras };
+}
+// userId nulo: documento da empresa. A marca do ficheiro (sha256) fica guardada para se saber o que foi assinado.
+export async function documentoCarregar({ userId, tipo, titulo, validade, exige, ficheiro }) {
+  const marca = await crypto.subtle.digest("SHA-256", await ficheiro.arrayBuffer());
+  const sha256 = [...new Uint8Array(marca)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const path = await guardaFicheiro(userId || "empresa", ficheiro);
+  try {
+    await must(sb.from("equipa_documentos").insert({ user_id: userId || null, tipo, titulo, validade: validade || null, exige: exige || null, path, sha256 }));
+  } catch (e) {
+    await sb.storage.from(PASTA).remove([path]);
+    throw e;
+  }
+}
+export async function documentoApagar(doc) {
+  const r = await must(sb.from("equipa_documentos").delete().eq("id", doc.id).select("id"));
+  if (!r.length) throw new Error("Não foi possível apagar este documento.");
+  if (doc.path) await must(sb.storage.from(PASTA).remove([doc.path]));
+}
+export const exameMarcar = (userId, dia) => must(sb.from("equipa_documentos").insert({ user_id: userId, tipo: "aptidao", titulo: "Ficha de aptidão médica", marcado_para: dia }));
+export const documentoConfirmar = (id, nome) => must(sb.rpc("equipa_documento_confirmar", { p_id: id, p_nome: nome || null }));
+export const entradaCriar = (v) => must(sb.rpc("equipa_entrada_criar", { p_user: v.user_id, p_funcao: v.funcao, p_entrada: v.entrada, p_contrato: v.contrato, p_experimental: v.experimental || null, p_nascimento: v.nascimento || null }));
+export const passoMarcar = (id, feito) => must(sb.rpc("equipa_passo_marcar", { p_id: id, p_feito: feito }));
+export async function fichaGuardar(userId, mudancas) {
+  const r = await must(sb.from("equipa_fichas").update(mudancas).eq("user_id", userId).select("user_id"));
+  if (!r.length) throw new Error("Não foi possível guardar.");
+}
+
+export async function saidasGestao() {
+  const { dia: hoje } = emLisboa(Date.now());
+  const [pessoas, saidas, passos, ferias, linhas, ausencias] = await Promise.all([fichasTodas(),
+    must(sb.from("equipa_saidas").select("*,equipa_saida_itens(client_id,para_user_id)").is("anulada_em", null).order("ultimo_dia", { ascending: false })),
+    must(sb.from("equipa_passos").select("*").eq("processo", "saida")),
+    must(sb.from("equipa_ferias").select("*").eq("estado", "aprovado").gte("fim", `${hoje.slice(0, 4)}-01-01`)),
+    must(sb.rpc("equipa_carga_clientes")),
+    must(sb.from("equipa_admin_ausencias").select("*").gte("fim", hoje).order("inicio"))]);
+  return { hoje, pessoas, passos, ferias, linhas, ausencias, saidas: saidas.map(({ equipa_saida_itens: itens, ...s }) => ({ ...s, itens })) };
+}
+export const saidaIniciar = (userId, dia) => must(sb.rpc("equipa_saida_iniciar", { p_user: userId, p_ultimo_dia: dia }));
+export const saidaAnular = (userId) => must(sb.rpc("equipa_saida_anular", { p_user: userId }));
+export const saidaCarteira = (userId, itens) => must(sb.rpc("equipa_saida_carteira", { p_user: userId, p_itens: itens.map(({ client_id, para_user_id }) => ({ client_id, para_user_id })) }));
+export const adminForaMarcar = (inicio, fim) => must(sb.from("equipa_admin_ausencias").insert({ inicio, fim }));
+export const adminForaAnular = (id) => must(sb.from("equipa_admin_ausencias").delete().eq("id", id));
