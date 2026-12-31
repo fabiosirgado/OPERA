@@ -8,18 +8,21 @@ import { mountDocumentos } from "./documentos.js";
 import { mountMatches } from "./MatchesAdmin.jsx";
 import "./admin.css";
 
-// Dados do separador Calendário: prestações (sem contratos cancelados), custos e o último saldo registado.
+// Dados do separador Calendário: prestações (sem contratos cancelados), custos, comissões e o último saldo registado.
 async function dadosCalendario() {
-  const [pags, custos, saldo] = await Promise.all([
+  const [pags, custos, saldo, admin] = await Promise.all([
     sb.from("opera_pagamentos").select("numero,valor,data_prevista,data_pagamento,estado,c:opera_contratos!inner(cliente,estado)").neq("estado", "cancelado"),
     sb.from("opera_custos").select("descricao,tipo,valor_mensal,inicio,fim,dia_pagamento"),
     sb.from("opera_saldo").select("valor,data").order("data", { ascending: false }).order("created_at", { ascending: false }).limit(1),
+    sb.rpc("opera_admin_dados", { p_inicio: null, p_fim: null }),
   ]);
   const erro = pags.error || custos.error || saldo.error;
   if (erro) throw erro;
   return {
     pagamentos: pags.data.filter((p) => p.c.estado !== "cancelado").map((p) => ({ ...p, cliente: p.c.cliente })),
     custos: custos.data,
+    // Comissões da Ana por período (26 a 25). Se esta parte falhar, o calendário abre na mesma, sem comissões.
+    comissoes: (admin.error ? [] : admin.data?.ana_controlo || []).map((r) => ({ nome: "Ana", fim: r.fim, fechado: r.fechado, valor: r.fechado ? r.comissao_garantida : r.comissao_prevista })),
     saldo: saldo.data[0] ? { data: saldo.data[0].data, valor: Number(saldo.data[0].valor) } : null,
   };
 }

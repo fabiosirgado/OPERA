@@ -28,7 +28,7 @@ export function dataDoCusto(c, ano, mes) {
 }
 
 // Movimentos de um mês: prestações (recebidas na data em que entraram, por receber na data prevista) e custos.
-export function movimentosDoMes(ano, mes, { pagamentos = [], custos = [] }, hoje = hojeISO()) {
+export function movimentosDoMes(ano, mes, { pagamentos = [], custos = [], comissoes = [] }, hoje = hojeISO()) {
   const pref = `${ano}-${p2(mes)}`;
   const out = [];
   for (const p of pagamentos) {
@@ -42,7 +42,18 @@ export function movimentosDoMes(ano, mes, { pagamentos = [], custos = [] }, hoje
     const data = dataDoCusto(c, ano, mes);
     if (!data.startsWith(pref)) continue;
     if (c.tipo !== "pontual" && (data < c.inicio || (c.fim && data > c.fim))) continue;
-    out.push({ data, tipo: "pagar", valor: Number(c.valor_mensal) || 0, nome: c.descricao, detalhe: c.tipo === "pontual" ? "Custo pontual" : "Custo mensal", estado: data < hoje ? "passado" : "previsto" });
+    // Salário (último dia útil) de quem entra a meio do mês: no 1.º mês só conta os dias desde a entrada.
+    const dias = diasNoMes(ano, mes), d0 = Number(c.inicio.slice(8, 10));
+    const parcial = c.tipo !== "pontual" && Number(c.dia_pagamento) === 0 && c.dia_pagamento != null && c.inicio.startsWith(pref) && d0 > 1;
+    const valor = (Number(c.valor_mensal) || 0) * (parcial ? (dias - d0 + 1) / dias : 1);
+    out.push({ data, tipo: "pagar", valor: Math.round(valor * 100) / 100, nome: c.descricao, detalhe: c.tipo === "pontual" ? "Custo pontual" : parcial ? `1.º mês: proporcional desde ${dataPT(c.inicio)} (${dias - d0 + 1} de ${dias} dias)` : "Custo mensal", estado: data < hoje ? "passado" : "previsto" });
+  }
+  // Comissões comerciais: o período fecha a 25 e a comissão sai com o salário desse mês (último dia útil).
+  // Período fechado = comissão sobre o que já foi recebido; período aberto = previsão com as prestações por receber.
+  for (const k of comissoes) {
+    if (!k.fim || !k.fim.startsWith(pref) || !(Number(k.valor) > 0)) continue;
+    const data = iso(ano, mes, ultimoDiaUtil(ano, mes));
+    out.push({ data, tipo: "pagar", valor: Number(k.valor), nome: `Comissões: ${k.nome || "comercial"}`, detalhe: `Período até ${dataPT(k.fim)}${k.fechado ? "" : " · previsão, só sobre o que for recebido"}`, estado: data < hoje ? "passado" : "previsto" });
   }
   return out.sort((a, b) => a.data.localeCompare(b.data) || a.tipo.localeCompare(b.tipo) || b.valor - a.valor);
 }
@@ -60,7 +71,7 @@ export function saldoPrevisto(ano, mes, dados, hoje = hojeISO()) {
   }
   let [a, m] = [Number(s.data.slice(0, 4)), Number(s.data.slice(5, 7))];
   while (a < ano || (a === ano && m <= mes)) {
-    for (const x of movimentosDoMes(a, m, { custos: dados.custos }, hoje)) if (x.data > s.data) mov.push([x.data, -x.valor]);
+    for (const x of movimentosDoMes(a, m, { custos: dados.custos, comissoes: dados.comissoes }, hoje)) if (x.data > s.data) mov.push([x.data, -x.valor]);
     m += 1; if (m > 12) { m = 1; a += 1; }
   }
   const inicio = `${ano}-${p2(mes)}` === hoje.slice(0, 7) ? hoje : iso(ano, mes, 1);
@@ -136,7 +147,7 @@ export function mountCalendario(box, load) {
     grelha.replaceChildren(...cells);
     const abre = escolhido && escolhido.startsWith(`${ano}-${p2(mes)}`) ? escolhido : (mov.find((x) => x.data >= h) || mov[0])?.data;
     if (abre) mostraDia(abre, porDia.get(abre) || []); else detalhe.replaceChildren(el("div", { className: "vazio", textContent: "Nada a pagar nem a receber neste mês." }));
-    nota.textContent = "A receber: prestações dos contratos (as recebidas aparecem no dia em que entraram; as em atraso contam no saldo como se entrassem hoje). A pagar: os custos registados, no dia de pagamento de cada um. Não inclui impostos, Segurança Social nem comissões, a não ser que estejam registados como custo.";
+    nota.textContent = "A receber: prestações dos contratos (as recebidas aparecem no dia em que entraram; as em atraso contam no saldo como se entrassem hoje). A pagar: os custos registados, no dia de pagamento de cada um, e as comissões da Ana, que saem com o salário do mês em que o período fecha. Não inclui impostos, Segurança Social nem o bónus trimestral, a não ser que estejam registados como custo.";
   }
 
   const muda = (n) => { mes += n; if (mes < 1) { mes = 12; ano -= 1; } if (mes > 12) { mes = 1; ano += 1; } escolhido = null; render(); };

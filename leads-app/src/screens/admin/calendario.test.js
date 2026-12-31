@@ -31,7 +31,7 @@ describe("movimentosDoMes", () => {
       ["2027-01-03", "receber", 1000, "atrasado"],
       ["2027-01-04", "receber", 600, "recebido"],
       ["2027-01-17", "pagar", 1000, "previsto"],
-      ["2027-01-29", "pagar", 1500, "previsto"],
+      ["2027-01-29", "pagar", 1306.45, "previsto"],
     ]);
     expect(movimentosDoMes(2027, 3, { custos: [improove] })).toEqual([]);
     expect(movimentosDoMes(2026, 12, { custos: [salario, pontual] }, "2026-12-31").map((x) => x.nome)).toEqual(["REF"]);
@@ -54,7 +54,29 @@ describe("saldoPrevisto", () => {
     const jan = saldoPrevisto(2027, 1, dados, "2026-12-31");
     expect(jan.dias[0]).toEqual({ data: "2027-01-01", saldo: 11000 });
     expect(jan.minimo).toEqual({ data: "2027-01-02", saldo: 10827 });
-    expect(jan.fim).toBe(11000 - 173 + 2000 - 1500);
+    expect(jan.fim).toBe(11000 - 173 + 2000 - 1306.45);
     expect(saldoPrevisto(2026, 11, dados, "2026-12-31")).toBeNull();
+  });
+});
+
+describe("comissões", () => {
+  const comissoes = [{ nome: "Ana", fim: "2026-12-25", fechado: true, valor: 555 }, { nome: "Ana", fim: "2027-01-25", fechado: false, valor: 300 }, { nome: "Ana", fim: "2027-02-25", fechado: false, valor: 0 }];
+  it("saem com o salário do mês em que o período fecha", () => {
+    expect(movimentosDoMes(2027, 1, { comissoes }, "2026-12-31").map((x) => [x.data, x.tipo, x.valor, x.nome])).toEqual([["2027-01-29", "pagar", 300, "Comissões: Ana"]]);
+    expect(movimentosDoMes(2027, 2, { comissoes })).toEqual([]);
+  });
+  it("entram no saldo previsto só depois do saldo registado", () => {
+    const dados = { saldo: { data: "2026-12-31", valor: 1000 }, pagamentos: [], custos: [], comissoes };
+    expect(saldoPrevisto(2027, 1, dados, "2026-12-31").fim).toBe(700);
+  });
+});
+
+describe("salário no mês de entrada", () => {
+  it("conta só os dias desde a entrada e o mês inteiro a partir do seguinte", () => {
+    const joana = { descricao: "GL: Joana", tipo: "mensal", valor_mensal: 1500, inicio: "2027-01-11", fim: null, dia_pagamento: 0 };
+    expect(movimentosDoMes(2027, 1, { custos: [joana] })[0].valor).toBe(1016.13);
+    expect(movimentosDoMes(2027, 2, { custos: [joana] })[0].valor).toBe(1500);
+    expect(movimentosDoMes(2027, 1, { custos: [{ ...joana, inicio: "2027-01-01" }] })[0].valor).toBe(1500);
+    expect(movimentosDoMes(2027, 1, { custos: [{ ...joana, dia_pagamento: null }] })[0].valor).toBe(1500);
   });
 });
