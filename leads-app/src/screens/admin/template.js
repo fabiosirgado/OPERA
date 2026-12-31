@@ -39,6 +39,7 @@ export const TEMPLATE = `
     <button class="op-tab" role="tab" data-tab="comercial" aria-selected="false">Comercial</button>
     <button class="op-tab" role="tab" data-tab="ana" aria-selected="false">Ana · comercial</button>
     <button class="op-tab" role="tab" data-tab="financeiro" aria-selected="false">Financeiro</button>
+    <button class="op-tab" role="tab" data-tab="calendario" aria-selected="false">Calendário</button>
     <button class="op-tab" role="tab" data-tab="gestao" aria-selected="false">Pagamentos e contratos</button>
     <button class="op-tab" role="tab" data-tab="documentos" aria-selected="false">Contratos e faturas</button>
     <button class="op-tab" role="tab" data-tab="banco" aria-selected="false">Banco</button>
@@ -284,6 +285,7 @@ export const TEMPLATE = `
   </section>
 
   <!-- GESTÃO: pagamentos, contratos, custos, saldo -->
+  <section class="op-page opg" id="calendario" hidden></section>
   <section class="op-page opg" id="gestao" hidden></section>
 
   <!-- BANCO: Millennium via Enable Banking -->

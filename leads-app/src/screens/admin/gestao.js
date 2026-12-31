@@ -301,28 +301,32 @@ export function mountGestao(box, refreshDashboard) {
     const val = el("input", { type: "number", step: "0.01", value: r.valor_mensal != null ? r.valor_mensal : "" });
     const ini = el("input", { type: "date", value: r.inicio || hoje() });
     const fim = el("input", { type: "date", value: r.fim || "" });
+    const dia = el("select");
+    [["", "No dia em que começou (débito direto)"], ["0", "Último dia útil do mês (salários)"], ...Array.from({ length: 31 }, (_, i) => [String(i + 1), `Dia ${i + 1}`])].forEach(([v, t]) => dia.append(el("option", { value: v, textContent: t })));
+    dia.value = r.dia_pagamento == null ? "" : String(r.dia_pagamento);
     const lib = el("input", { type: "checkbox", checked: !!r.meta_libertar });
     const lab = (t, c) => el("label", {}, t, c);
-    const lVal = lab("Valor por mês €", val), lIni = lab("Desde", ini), lFim = lab("Até (opcional)", fim);
+    const lVal = lab("Valor por mês €", val), lIni = lab("Desde", ini), lFim = lab("Até (opcional)", fim), lDia = lab("Sai da conta", dia);
     const lLib = el("label", { title: "Para pagamentos feitos com o dinheiro que a OPERA liberta (ex.: a fatura de 65.000 €). Não baixa o dinheiro libertado nas Metas 2027 nem conta nos custos fixos." }, lib, " Pago com dinheiro libertado (meta 2027)");
     const ajusta = () => {
       const p = tipo.value === "pontual";
       lVal.firstChild.textContent = p ? "Valor €" : "Valor por mês €";
       lIni.firstChild.textContent = p ? "Data" : "Desde";
       lFim.hidden = p;
+      lDia.hidden = p;
       lLib.hidden = !p;
       if (!p) lib.checked = false;
     };
     tipo.addEventListener("change", ajusta); ajusta();
     return {
-      nodes: [lab("Descrição", desc), lab("Tipo", tipo), lab("Categoria", cat), lVal, lIni, lFim, lLib],
+      nodes: [lab("Descrição", desc), lab("Tipo", tipo), lab("Categoria", cat), lVal, lIni, lFim, lDia, lLib],
       valores() {
         if (!CATS[cat.value]) throw new Error("Categoria inválida");
         if (!["mensal", "pontual"].includes(tipo.value)) throw new Error("Tipo inválido");
         if (val.value === "") throw new Error("Falta o valor");
         const p = tipo.value === "pontual";
         if (!p && fim.value && fim.value < ini.value) throw new Error("A data de fim é anterior ao início");
-        return { descricao: txt(desc.value, "a descrição"), tipo: tipo.value, categoria: cat.value, valor_mensal: num(val.value), inicio: dat(ini.value), fim: p ? dat(ini.value) : (fim.value ? dat(fim.value) : null), meta_libertar: p && lib.checked };
+        return { descricao: txt(desc.value, "a descrição"), tipo: tipo.value, categoria: cat.value, valor_mensal: num(val.value), inicio: dat(ini.value), fim: p ? dat(ini.value) : (fim.value ? dat(fim.value) : null), meta_libertar: p && lib.checked, dia_pagamento: p || dia.value === "" ? null : Number(dia.value) };
       },
     };
   }
