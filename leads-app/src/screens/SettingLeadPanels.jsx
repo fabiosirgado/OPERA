@@ -2,7 +2,8 @@
 // faz são obrigatórios para Reunião Agendada; a ligação é opcional), resultado da reunião com um toque e motivo de desqualificação obrigatório.
 import { useEffect, useState } from "react";
 import { updateLead } from "../lib/leadsApi.js";
-import { MEETING_KINDS, OUTCOMES, bookingLink, fmtMeeting, isGoogleShortLink, meetingIso, meetingParts } from "../lib/setting.js";
+import { MEETING_KINDS, OUTCOMES, bookingLink, fmtMeeting, isGoogleShortLink, meetingIso, meetingParts, meetingWaText } from "../lib/setting.js";
+import { waLink } from "../lib/format.js";
 
 // Campos de qualificação definidos no cliente: texto, sim ou não, escolha.
 export function SettingQualPanel({ lead, fields, busy, onSave }) {
@@ -35,6 +36,18 @@ export function SettingQualPanel({ lead, fields, busy, onSave }) {
               onBlur={(e) => e.target.value.trim() !== (q[f.key] || "") && onSave(f.key, e.target.value)} /></label>
         );
       })}
+    </div>
+  );
+}
+
+// Abre a conversa de WhatsApp com a lead, com a mensagem da reunião já escrita (dia, hora e link para entrar).
+export function MeetingWhatsApp({ lead }) {
+  if (!lead?.phone || !lead.meeting_at || new Date(lead.meeting_at) <= Date.now()) return null;
+  return (
+    <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 4 }}>
+      <a className="btn green" style={{ alignSelf: "flex-start" }} target="_blank" rel="noopener noreferrer"
+        href={`${waLink(lead.phone)}?text=${encodeURIComponent(meetingWaText(lead))}`}>Enviar por WhatsApp</a>
+      {!lead.meeting_link && <span className="sub" style={{ margin: 0, fontSize: 12 }}>O link ainda não chegou da agenda do cliente. A mensagem segue só com o dia e a hora.</span>}
     </div>
   );
 }
@@ -107,6 +120,7 @@ export function SaMeetingPanel({ lead, busy, after, bookingUrl, hosts = [], clie
         <input value={f.link} onChange={set("link")} placeholder={visita ? "Ex.: Rua das Flores 12, Cascais" : "Ex.: escritório ou https://meet.google.com/…"} disabled={busy} /></label>
       {lead.meeting_link && /^https?:\/\//i.test(lead.meeting_link) && (
         <a href={lead.meeting_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, marginTop: 6, display: "inline-block" }}>Abrir a ligação</a>)}
+      {lead.meeting_kind !== "visita" && <MeetingWhatsApp lead={lead} />}
       <div className="row" style={{ marginTop: 10 }}>
         <button type="button" className="btn" disabled={busy || !ok} onClick={guardar}>{lead.meeting_at ? "Guardar alterações" : `Guardar ${visita ? "visita" : "reunião"}`}</button>
         {lead.meeting_at && <button type="button" className="btn sm" style={{ color: "#B91C1C" }} disabled={busy} onClick={tirar}>Tirar marcação</button>}
@@ -147,6 +161,7 @@ export function MeetingPanel({ lead, stage, qualificadaId, busy, after, refEl, b
       <label className="f" style={{ marginTop: 8 }}>Ligação da reunião (opcional)<input value={f.link} onChange={set("link")} placeholder="Não é preciso se a marcação foi feita na agenda" disabled={busy || desq} /></label>
       {lead.meeting_link && /^https?:\/\//i.test(lead.meeting_link) && (
         <a href={lead.meeting_link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, marginTop: 6, display: "inline-block" }}>Abrir a ligação</a>)}
+      {agendada && <MeetingWhatsApp lead={lead} />}
       {!desq && (
         <div className="row" style={{ marginTop: 10 }}>
           {agendada
