@@ -10,6 +10,7 @@
 //   admin          convida gestores, admins e utilizadores de qualquer cliente
 //   gestor         convida utilizadores de qualquer cliente
 //   cliente_admin  convida utilizadores do seu cliente
+//   nível Operações (ficha ativa em equipa_fichas, sem papel no Leads): convida utilizadores de qualquer cliente
 // A equipa OPERA só age com verificação em dois passos (aal2).
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
@@ -47,7 +48,7 @@ function mailError(message: string) {
 
 type Profile = {
   id: string; email: string | null; full_name: string | null; client_id: string | null;
-  leads_role: string | null; leads_status: string;
+  leads_role: string | null; leads_status: string; operacoes?: boolean;
 };
 
 const CLIENT_ROLES = ["cliente_admin", "cliente"];
@@ -67,9 +68,10 @@ async function audit(actor: string, action: string, detail: Record<string, unkno
 // Quem chama pode gerir contas com este papel e cliente?
 function canManage(caller: Profile, aal: string, role: string, clientId: string | null) {
   const opera = OPERA_ROLES.includes(caller.leads_role ?? "") && aal === "aal2";
+  const operacoes = caller.operacoes === true && aal === "aal2";
   if (OPERA_ROLES.includes(role)) return opera && caller.leads_role === "admin" && clientId === null;
   if (!CLIENT_ROLES.includes(role) || !clientId) return false;
-  if (opera) return true;
+  if (opera || operacoes) return true;
   return caller.leads_role === "cliente_admin" && caller.client_id === clientId;
 }
 
@@ -96,7 +98,14 @@ async function handle(req: Request): Promise<Response> {
   })();
   const { data: caller } = await admin.from("profiles")
     .select("id,email,full_name,client_id,leads_role,leads_status").eq("id", auth.user.id).single<Profile>();
-  if (!caller || caller.leads_status !== "ativo" || !caller.leads_role) return fail("Sem acesso ao OPERA Leads.", 403);
+  if (!caller || caller.leads_status !== "ativo") return fail("Sem acesso ao OPERA Leads.", 403);
+  if (!caller.leads_role) {
+    // Sem papel no Leads só entra quem tem ficha ativa com o nível Operações.
+    const { data: ficha } = await admin.from("equipa_fichas").select("user_id")
+      .eq("user_id", caller.id).eq("ativo", true).eq("nivel", "operacoes").maybeSingle();
+    if (!ficha) return fail("Sem acesso ao OPERA Leads.", 403);
+    caller.operacoes = true;
+  }
 
   let body: Record<string, string | null>;
   try { body = await req.json(); } catch { return fail("Pedido inválido."); }
@@ -120,6 +129,11 @@ async function handle(req: Request): Promise<Response> {
       .select("id,email,full_name,client_id,leads_role,leads_status").ilike("email", email).maybeSingle<Profile>();
     if (existing) {
       if (existing.leads_role) return fail("Este email já tem acesso ao OPERA Leads.");
+      if (caller.operacoes) {
+        // Ninguém da equipa (nem a própria pessoa) ganha acesso às leads por um convite de cliente.
+        const ficha = await must(admin.from("equipa_fichas").select("user_id").eq("user_id", existing.id).maybeSingle(), "Ler ficha");
+        if (ficha) return fail("Este email é de alguém da equipa OPERA.", 403);
+      }
       if (existing.client_id && clientId && existing.client_id !== clientId) return fail("Este email pertence a outro cliente.");
       await must(admin.from("profiles").update({
         leads_role: role, client_id: clientId ?? existing.client_id, leads_status: "ativo",

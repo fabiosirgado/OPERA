@@ -23,6 +23,10 @@ export function loadEnv() {
 export const USERS = {
   admin: "teste.admin@example.com",
   gestor: "teste.gestor@example.com",
+  // Módulo Equipa: criadas por equipa-dados.sql.
+  operacoes: "teste.operacoes@example.com",
+  gl2: "teste.gl2@example.com",
+  closer: "teste.closer@example.com",
   aAdmin: "teste.a.admin@example.com",
   aUser: "teste.a.user@example.com",
   bAdmin: "teste.b.admin@example.com",

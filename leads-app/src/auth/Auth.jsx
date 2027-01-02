@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { sb, ARRIVED_ERROR, ARRIVED_VIA } from "../supabase.js";
 import { acceptInvite, appUrl, getClient, getMyProfile, logLogin } from "../lib/api.js";
+import { equipaMeuAcesso, equipaRegistarEntrada } from "../lib/equipaApi.js";
 import { OPERA_ROLES } from "../lib/format.js";
 
 // Sessões expiram sem atividade: 12 horas para a equipa OPERA, 30 dias para os clientes.
@@ -20,12 +21,15 @@ export function useAccess() {
     if (!session) return setState({ step: "signedOut", message: ARRIVED_ERROR || undefined });
 
     const profile = await getMyProfile(session.user.id);
-    if (!profile?.leads_role) return setState({ step: "noAccess", message: "Esta conta não tem acesso ao OPERA Leads." });
+    // Sem papel no Leads só entra quem tem ficha ativa na Equipa com o nível Operações (e sempre com os dois passos).
+    let equipa = profile && !profile.leads_role ? await equipaMeuAcesso().catch(() => null) : null;
+    const operacoes = equipa?.nivel === "operacoes";
+    if (!profile?.leads_role && !operacoes) return setState({ step: "noAccess", message: "Esta conta não tem acesso ao OPERA Leads." });
     if (profile.leads_status === "desativado") return setState({ step: "noAccess", message: "Este acesso está desativado. Fala com a OPERA." });
 
     const opera = OPERA_ROLES.includes(profile.leads_role);
     let client = null;
-    if (!opera) {
+    if (!opera && !operacoes) {
       client = profile.client_id ? await getClient(profile.client_id) : null;
       if (!client?.leads_enabled || client.leads_status !== "ativo") {
         return setState({ step: "noAccess", message: "O acesso deste cliente está desativado. Fala com a OPERA." });
@@ -34,7 +38,7 @@ export function useAccess() {
 
     // Sessão parada há demasiado tempo: termina e volta ao login.
     const last = readLastActive();
-    if (last && Date.now() - last > IDLE_LIMIT[opera ? "opera" : "cliente"]) {
+    if (last && Date.now() - last > IDLE_LIMIT[opera || operacoes ? "opera" : "cliente"]) {
       await sb.auth.signOut();
       return setState({ step: "signedOut", message: "A sessão terminou por inatividade. Entra outra vez." });
     }
@@ -42,7 +46,7 @@ export function useAccess() {
     if (recovery || profile.leads_status === "convidado") return setState({ step: "setPassword", profile, invited: profile.leads_status === "convidado" });
 
     // Exceção dada por um admin (só a gestores, por exemplo quem perdeu o telemóvel): entra sem o código.
-    if (opera && !(profile.leads_role === "gestor" && profile.leads_mfa_exempt)) {
+    if (operacoes || (opera && !(profile.leads_role === "gestor" && profile.leads_mfa_exempt))) {
       // Sessão guardada que já não é válida (por exemplo, expirou noutro separador): volta ao login.
       const expired = async () => {
         await sb.auth.signOut().catch(() => {});
@@ -58,12 +62,19 @@ export function useAccess() {
       }
     }
 
+    // Com os dois passos feitos, a resposta já traz o que a pessoa pode gerir.
+    if (operacoes) {
+      equipa = await equipaMeuAcesso().catch(() => null);
+      if (!equipa?.gere) return setState({ step: "noAccess", message: "Esta conta não tem acesso ao OPERA Leads." });
+    }
+    const registar = operacoes ? equipaRegistarEntrada : logLogin;
+
     touch();
     const key = `opera-leads-login-${session.access_token.slice(-16)}`;
     try {
-      if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); logLogin().catch(() => {}); }
-    } catch { logLogin().catch(() => {}); }
-    setState({ step: "ready", profile, client, opera });
+      if (!sessionStorage.getItem(key)) { sessionStorage.setItem(key, "1"); registar().catch(() => {}); }
+    } catch { registar().catch(() => {}); }
+    setState({ step: "ready", profile, client, opera, operacoes, equipa });
   }, [recovery]);
 
   useEffect(() => {

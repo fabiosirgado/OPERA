@@ -303,3 +303,6 @@ export async function waMeta(action) {
   if (!res.ok) throw new Error(body.error || "A função do WhatsApp não respondeu. Tenta outra vez.");
   return body;
 }
+
+// Datas em que as reuniões da Closer passam para o administrador (módulo Equipa).
+export const coberturasDaAgenda = () => must(sb.rpc("equipa_agenda_coberturas"));
