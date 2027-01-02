@@ -96,6 +96,8 @@ export const atividadeResponder = (id, resposta) => comGoogle(must(sb.rpc("equip
 const feriasFn = (payload) => chamaFn("equipa-ferias", payload);
 export const feriasAvaliar = (p) => feriasFn({ action: "avaliar", ...p });
 export const feriasPedir = (inicio, fim) => feriasFn({ action: "pedir", inicio, fim });
+export const feriasRegistar = (v) => comGoogle(feriasFn({ action: "registar", ...v }));
+export const feriasAnular = (id) => comGoogle(feriasFn({ action: "anular", id }));
 export const feriasCancelar = (id) => comGoogle(feriasFn({ action: "cancelar", id }));
 export const feriasDecidir = (id, decisao) => comGoogle(feriasFn({ action: "decidir", id, decisao }));
 export const feriasPropor = (id, inicio, fim) => feriasFn({ action: "propor", id, inicio, fim });

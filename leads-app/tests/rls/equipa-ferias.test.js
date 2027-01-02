@@ -120,6 +120,38 @@ suite("Férias, faltas e redistribuição", () => {
     expect(await le(ferias.id)).toMatchObject({ inicio: "2028-06-19", fim: "2028-06-23", estado: "aprovado", decidido_por: id.op, proposta_inicio: null });
   });
 
+  it("registar por alguém: só a gestão; o verde fica aprovado, o vermelho da Assistente vai para o Fábio, e pode anular-se", async () => {
+    const regista = async (sb, user_id, inicio, fim) => { const r = await chama(sb, { action: "registar", user_id, inicio, fim }); if (r.ferias) pedidos.push(r.ferias.id); return r; };
+    const idAdmin = (await admin.auth.getUser()).data.user.id;
+    for (const sb of [gl, closer]) for (const action of ["registar", "avaliar"]) expect((await chama(sb, { action, user_id: id.gl2, inicio: "2028-10-16", fim: "2028-10-20" })).status).toBe(403);
+    for (const quem of [id.op, idAdmin]) expect((await regista(op, quem, "2028-10-16", "2028-10-20")).status).toBe(403);
+    expect((await regista(op, id.gl2, `${+hoje.slice(0, 4) - 1}-12-02`, `${+hoje.slice(0, 4) - 1}-12-03`)).error).toMatch(/deste ano/);
+
+    const a = await regista(op, id.gl2, "2028-10-16", "2028-10-20");
+    expect(a.ferias).toMatchObject({ user_id: id.gl2, estado: "aprovado", semaforo: "verde", decidido_por: id.op });
+    expect((await redistDe("ferias_id", a.ferias.id)).estado).toBe("sugerida");
+    expect((await regista(op, id.gl2, "2028-10-20", "2028-10-23")).error).toMatch(/já tem férias/);
+    const avisos = async (sb, x) => ((await sb.from("equipa_avisos").select("titulo").like("chave", `ferias:${x}:%`).order("id")).data ?? []).map((v) => v.titulo);
+    expect(await avisos(gl2, a.ferias.id)).toEqual(["Férias aprovadas"]);
+
+    // Coincide com a colega: a Assistente nunca abre a exceção, o admin regista direto.
+    const b = await regista(op, id.gl, "2028-10-16", "2028-10-20");
+    expect(b.ferias).toMatchObject({ estado: "excecao_pendente", semaforo: "vermelho", decidido_por: null });
+    expect(await avisos(admin, b.ferias.id)).toEqual(["Exceção de férias por decidir"]);
+    const c = await regista(admin, id.gl, "2028-10-02", "2028-10-27");
+    expect(c.error).toMatch(/já tem férias/);
+    expect((await chama(admin, { action: "decidir", id: b.ferias.id, decisao: "recusar" })).status).toBe(200);
+    expect((await regista(admin, id.gl, "2028-10-16", "2028-10-20")).ferias).toMatchObject({ estado: "aprovado", semaforo: "vermelho" });
+
+    expect((await chama(gl, { action: "anular", id: a.ferias.id })).status).toBe(404);
+    expect((await chama(gl2, { action: "anular", id: a.ferias.id })).status).toBe(403);
+    expect((await chama(op, { action: "anular", id: a.ferias.id })).status).toBe(200);
+    expect((await le(a.ferias.id)).estado).toBe("cancelado");
+    expect((await redistDe("ferias_id", a.ferias.id)).estado).toBe("cancelada");
+    expect(await avisos(gl2, a.ferias.id)).toEqual(["Férias aprovadas", "Férias anuladas"]);
+    expect((await chama(op, { action: "anular", id: a.ferias.id })).status).toBe(409);
+  });
+
   it("falta: motivo obrigatório, só do próprio ou pela gestão, e o comprovativo fica privado", async () => {
     const falta = { action: "faltar", dia: diaLivre, hora_inicio: "14:00", hora_fim: "16:00", tipo: "consulta" };
     expect((await chama(closer, { ...falta, motivo: "  " })).error).toMatch(/motivo/);

@@ -4,12 +4,14 @@
 // isso o RLS e os gatilhos equipa_*_guarda também se aplicam.
 //
 // Ações (POST com JSON):
-//   avaliar       { inicio, fim } ou { id }          cor, motivos e semanas livres mais próximas
+//   avaliar       { inicio, fim, user_id? } ou { id } cor, motivos e semanas livres mais próximas
 //   pedir         { inicio, fim }
 //   cancelar      { id }                             o próprio, enquanto não há decisão
 //   decidir       { id, decisao }                    aprovar | recusar | enviar_fabio
 //   propor        { id, inicio, fim }                a gestão propõe outras datas
 //   responder     { id, aceita }                     a pessoa responde à proposta
+//   registar      { user_id, inicio, fim }           a gestão regista por alguém: verde (ou o admin) fica aprovado, vermelho vai para o Fábio
+//   anular        { id }                             a gestão anula férias já aprovadas
 //   faltar        { dia, hora_inicio?, hora_fim?, tipo, motivo, comprovativo_path?, user_id? }
 //   comprovativo  { id, path }
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
@@ -99,10 +101,10 @@ async function sugerir(ausente: string, origem: "ferias" | "falta", ref: string,
   }
 }
 
-function datas(b: Linha, hoje: string) {
+function datas(b: Linha, hoje: string, desde = hoje) {
   if (!eDia(b.inicio) || !eDia(b.fim)) throw new Aviso("Escolhe as duas datas.");
   if (b.fim < b.inicio) throw new Aviso("A data de fim é antes da data de início.");
-  if (b.inicio < hoje) throw new Aviso("As férias têm de começar de hoje em diante.");
+  if (b.inicio < desde) throw new Aviso(desde === hoje ? "As férias têm de começar de hoje em diante." : "Só podes registar férias deste ano em diante.");
   if (b.fim > somaDias(b.inicio, 120)) throw new Aviso("O pedido é demasiado longo.");
   return { inicio: b.inicio as string, fim: b.fim as string };
 }
@@ -146,6 +148,15 @@ async function handle(req: Request): Promise<unknown> {
     return f;
   };
 
+  // Registar ou anular por alguém: só a gestão. As férias da própria Assistente e as do Fábio são tratadas pelo Fábio.
+  const porAlguem = (c: Contexto, quem: string) => {
+    if (!acesso.gere) throw new Aviso("Sem permissão para registar férias por outra pessoa.", 403);
+    const p = c.pessoas.find((x: Linha) => x.user_id === quem);
+    if (!p) throw new Aviso("Essa pessoa não tem ficha ativa.");
+    if (!acesso.admin && (quem === eu || p.funcao === "admin")) throw new Aviso("Estas férias são tratadas pelo Fábio.", 403);
+  };
+  const esteAno = `${hoje.slice(0, 4)}-01-01`;
+
   switch (b.action) {
     case "avaliar": {
       const c = await contexto();
@@ -155,8 +166,9 @@ async function handle(req: Request): Promise<unknown> {
         const r = novas ? avaliarFerias({ ...c, pedido: { ...f, ...novas }, hoje }) : avalia(c, f);
         return { ...r, livres: semanasLivres({ ...c, pedido: f, hoje }) };
       }
-      if (!acesso.tem_ficha) throw new Aviso("Só quem tem ficha pede férias.", 403);
-      const p = { user_id: eu, ...datas(b, hoje) };
+      if (b.user_id) porAlguem(c, String(b.user_id));
+      else if (!acesso.tem_ficha) throw new Aviso("Só quem tem ficha pede férias.", 403);
+      const p = b.user_id ? { user_id: String(b.user_id), ...datas(b, hoje, esteAno) } : { user_id: eu, ...datas(b, hoje) };
       const r = avaliarFerias({ ...c, pedido: p, hoje });
       return { ...r, livres: r.semaforo === "verde" ? [] : semanasLivres({ ...c, pedido: p, hoje }) };
     }
@@ -168,6 +180,30 @@ async function handle(req: Request): Promise<unknown> {
       if (!r.dias_uteis) throw new Aviso("As datas não têm nenhum dia útil.");
       const f = await must(admin.from("equipa_ferias").insert({ user_id: eu, ...d, dias_uteis: r.dias_uteis, semaforo: r.semaforo, motivos_vermelho: r.motivos }).select().single());
       return { ferias: f };
+    }
+    case "registar": {
+      const c = await contexto(), quem = String(b.user_id ?? "");
+      porAlguem(c, quem);
+      const d = datas(b, hoje, esteAno);
+      if (c.ferias.some((f: Linha) => f.user_id === quem && sobrepoe(f, d))) throw new Aviso("Essa pessoa já tem férias ou um pedido nessas datas.");
+      const r = avaliarFerias({ ...c, pedido: { user_id: quem, ...d }, hoje });
+      if (!r.dias_uteis) throw new Aviso("As datas não têm nenhum dia útil.");
+      const aprovado = r.semaforo === "verde" || acesso.admin;
+      const f = await must(admin.from("equipa_ferias").insert({
+        user_id: quem, ...d, dias_uteis: r.dias_uteis, semaforo: r.semaforo, motivos_vermelho: r.motivos,
+        ...(aprovado ? { estado: "aprovado", decidido_por: eu, decidido_em: new Date().toISOString() } : { estado: "excecao_pendente" }),
+      }).select().single());
+      await reavaliar();
+      if (aprovado && d.fim >= hoje) await sugerir(quem, "ferias", f.id, d.inicio, d.fim);
+      return { ferias: f };
+    }
+    case "anular": {
+      const f = await pedido(false);
+      porAlguem(await contexto(), f.user_id);
+      const feito = await must(sessao.from("equipa_ferias").update({ estado: "cancelado" }).eq("id", f.id).eq("estado", "aprovado").select("id").maybeSingle(), true);
+      if (!feito) throw new Aviso("Estas férias já não estão aprovadas.", 409);
+      await reavaliar();
+      return { ok: true };
     }
     case "cancelar": {
       const f = await pedido(false);

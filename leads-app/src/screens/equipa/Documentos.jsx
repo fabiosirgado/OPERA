@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HORAS_FORMACAO, TIPOS, contagem, daEmpresa, passosEntrada, pastaDe, resumoPasta } from "../../lib/equipaDocumentos.js";
 import { FUNCOES, conta, diaCurto, junta, primeiroNome } from "../../lib/equipaTextos.js";
 import { documentoApagar, documentoCarregar, documentoLembrar, documentosGestao, entradaCriar, exameMarcar, fichaGuardar, passoMarcar } from "../../lib/equipaApi.js";
+import { inviteUser, operaTeam } from "../../lib/api.js";
 import { errorText } from "../../lib/format.js";
 import { Modal, useAction } from "../../ui/feedback.jsx";
 import { VerDocumento } from "./VerDocumento.jsx";
@@ -47,7 +48,7 @@ export default function Documentos({ admin, me, pills }) {
           {pessoa && <Pasta key={pessoa.user_id} p={pessoa} pasta={pasta(pessoa)} d={d} podeFicha={admin || pessoa.user_id !== me} onCarregar={(tipo) => setJanela({ pessoa, tipo })} onMudou={load} />}
         </div>
       )}
-      {janela?.nova && <NovaPessoa d={d} onClose={fecha} onFeito={feito} />}
+      {janela?.nova && <NovaPessoa d={d} admin={admin} onClose={feito} onFeito={feito} />}
       {(janela?.pessoa || janela?.empresa) && <Carregar {...janela} onClose={fecha} onFeito={feito} />}
     </>
   );
@@ -183,16 +184,37 @@ function EditarFicha({ p, ano, onClose, onFeito }) {
   );
 }
 
-function NovaPessoa({ d, onClose, onFeito }) {
+// Quem ainda não tem conta recebe aqui o convite do Leads. Só o admin convida a equipa, porque o convite dá acesso às leads.
+async function convidar(email, name) {
+  const r = await inviteUser({ email, name, role: "gestor" });
+  return r.user_id || (await operaTeam()).find((u) => u.email?.toLowerCase() === email)?.id;
+}
+
+function NovaPessoa({ d, admin, onClose, onFeito }) {
   const [run, busy] = useAction();
-  const [v, setV] = useState({ user_id: "", funcao: "gl", entrada: d.hoje, contrato: "Sem termo", experimental: "", nascimento: "" });
+  const [v, setV] = useState({ user_id: admin ? "novo" : "", nome: "", email: "", funcao: "gl", entrada: d.hoje, contrato: "Sem termo", experimental: "", nascimento: "" });
+  const convites = useRef({});
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
-  const enviar = async (e) => { e.preventDefault(); if (await run(() => entradaCriar(v), "Ficha criada")) onFeito(); };
+  const enviar = async (e) => {
+    e.preventDefault();
+    const novo = v.user_id === "novo", email = v.email.trim().toLowerCase();
+    const ok = await run(async () => {
+      // Se a ficha falhar depois do convite, a segunda tentativa não volta a convidar.
+      if (novo && !convites.current[email]) convites.current[email] = await convidar(email, v.nome.trim());
+      await entradaCriar(novo ? { ...v, user_id: convites.current[email] } : v);
+    }, novo ? "Convite enviado e ficha criada" : "Ficha criada");
+    if (ok) onFeito();
+  };
   return (
     <Modal title="Nova pessoa na equipa" onClose={onClose}>
-      {d.candidatos.length === 0 ? <p>Convida primeiro a pessoa em Clientes e acessos. Depois aparece aqui para lhe criares a ficha.</p> : (
+      {!admin && <p>Aqui aparece quem já tem convite do Leads. Para convidar alguém novo, fala com o Fábio.</p>}
+      {(admin || d.candidatos.length > 0) && (
         <form className="eq-form" onSubmit={enviar}>
-          <label className="f">Pessoa<select required value={v.user_id} onChange={set("user_id")}><option value="">Escolher</option>{d.candidatos.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}</select></label>
+          <label className="f">Pessoa<select required value={v.user_id} onChange={set("user_id")}>{admin ? <option value="novo">Alguém novo, enviar convite</option> : <option value="">Escolher</option>}{d.candidatos.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}</select></label>
+          {v.user_id === "novo" && <><div className="g2">
+            <label className="f">Nome<input required maxLength={120} value={v.nome} onChange={set("nome")} /></label>
+            <label className="f">Email<input type="email" required value={v.email} onChange={set("email")} /></label></div>
+            <small className="sub" style={{ margin: 0, fontSize: 12 }}>Recebe um email para criar a conta e passa a ver as leads dos clientes.</small></>}
           <div className="g2">
             <label className="f">Função<select value={v.funcao} onChange={set("funcao")}>{["gl", "closer", "outro"].map((k) => <option key={k} value={k}>{FUNCOES[k]}</option>)}</select></label>
             <label className="f">Entrada<input type="date" required value={v.entrada} onChange={set("entrada")} /></label>
@@ -200,7 +222,7 @@ function NovaPessoa({ d, onClose, onFeito }) {
             <label className="f">Fim do período experimental<input type="date" min={v.entrada} value={v.experimental} onChange={set("experimental")} /></label>
             <label className="f">Data de nascimento<input type="date" max={d.hoje} value={v.nascimento} onChange={set("nascimento")} /></label>
           </div>
-          <button type="submit" className="btn primary" disabled={busy}>Criar ficha</button>
+          <button type="submit" className="btn primary" disabled={busy}>{v.user_id === "novo" ? "Enviar convite e criar ficha" : "Criar ficha"}</button>
         </form>
       )}
     </Modal>

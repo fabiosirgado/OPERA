@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { cargaDe, contaDiasUteis, diaSemana, pesoCliente, sobrepoe, somaDias } from "../../lib/equipa.js";
 import { conta, diaCurto, intervaloExtenso, primeiroNome } from "../../lib/equipaTextos.js";
-import { feriasGestao, redistribuicaoAprovar } from "../../lib/equipaApi.js";
+import { feriasAnular, feriasGestao, feriasRegistar, redistribuicaoAprovar } from "../../lib/equipaApi.js";
 import { errorText } from "../../lib/format.js";
-import { useAction } from "../../ui/feedback.jsx";
-import { PedidoFerias } from "./Decisoes.jsx";
+import { Modal, useAction } from "../../ui/feedback.jsx";
+import { Cor, Datas, PedidoFerias, pronta, useAvaliacao } from "./Decisoes.jsx";
 
 const TRIMESTRES = [["Janeiro a março", "01", "03-31"], ["Abril a junho", "04", "06-30"], ["Julho a setembro", "07", "09-30"], ["Outubro a dezembro", "10", "12-31"]];
 const CLASSES = { pesado: "pesado", medio: "médio", leve: "leve" };
@@ -112,9 +112,43 @@ function Redistribuicao({ r, d, admin, onMudou }) {
   );
 }
 
+// Férias já combinadas: a gestão regista por alguém e pode anular o que já está aprovado.
+function RegistarFerias({ d, admin, me, onClose, onMudou }) {
+  const [run, busy] = useAction();
+  const [v, setV] = useState({ user_id: "", inicio: "", fim: "" });
+  const r = useAvaliacao(v.user_id ? v : {});
+  const pessoas = d.pessoas.filter((p) => admin || (p.user_id !== me && p.funcao !== "admin"));
+  const primeiro = primeiroNome(pessoas.find((p) => p.user_id === v.user_id)?.nome || "");
+  const marcadas = d.ferias.filter((f) => f.user_id === v.user_id && f.estado === "aprovado").sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const vermelho = r?.semaforo === "vermelho";
+  const enviar = async (e) => {
+    e.preventDefault();
+    if (vermelho && admin && !confirm(`Estas datas estão a vermelho. Registar as férias de ${primeiro} na mesma?`)) return;
+    if (await run(() => feriasRegistar(v), (x) => (x.ferias.estado === "aprovado" ? "Férias registadas" : "Enviado ao Fábio para decidir"))) { setV({ ...v, inicio: "", fim: "" }); onMudou(); }
+  };
+  const anular = async (f) => {
+    if (confirm(`Anular as férias de ${primeiro}, ${intervaloExtenso(f.inicio, f.fim)}?`) && await run(() => feriasAnular(f.id), "Férias anuladas")) onMudou();
+  };
+  return (
+    <Modal title="Registar férias por alguém" onClose={onClose}>
+      <form className="eq-form" onSubmit={enviar}>
+        <label className="f">Pessoa<select required value={v.user_id} onChange={(e) => setV({ ...v, user_id: e.target.value })}><option value="">Escolher</option>
+          {pessoas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nome}</option>)}</select></label>
+        <Datas inicio={v.inicio} fim={v.fim} min={`${d.hoje.slice(0, 4)}-01-01`} onChange={(inicio, fim) => setV({ ...v, inicio, fim })} />
+        <Cor r={r} />
+        <button type="submit" className="btn primary" disabled={busy || !v.user_id || !pronta(r)}>{vermelho && !admin ? "Enviar ao Fábio" : "Registar férias"}</button>
+      </form>
+      {marcadas.length > 0 && <><h2 className="eq-sec">Férias aprovadas de {primeiro}</h2>
+        <div>{marcadas.map((f) => <div className="eq-item" key={f.id}><div className="eq-head"><b>{intervaloExtenso(f.inicio, f.fim)}</b><span>{conta(f.dias_uteis, "dia útil", "dias úteis")}</span>
+          <button type="button" className="link" style={{ marginLeft: "auto" }} disabled={busy} onClick={() => anular(f)}>Anular</button></div></div>)}</div></>}
+    </Modal>
+  );
+}
+
 export default function Ferias({ admin, me, pills, onMudou }) {
   const [d, setD] = useState(null);
   const [erro, setErro] = useState("");
+  const [registar, setRegistar] = useState(false);
   const load = useCallback(() => feriasGestao().then((r) => { setD(r); setErro(""); }, (e) => setErro(errorText(e))), []);
   useEffect(() => { load(); }, [load]);
   const mudou = () => { load(); onMudou(); };
@@ -133,10 +167,12 @@ export default function Ferias({ admin, me, pills, onMudou }) {
   };
   return (
     <>
-      <div className="top"><div><h1>Férias</h1><div className="sub">{admin ? "A Mónica aprova o que está verde. Aqui chegam as exceções e a redistribuição de clientes." : "Aprovas o que está verde. As exceções e a redistribuição de clientes são decididas pelo Fábio."}</div></div></div>
+      <div className="top"><div><h1>Férias</h1><div className="sub">{admin ? "A Mónica aprova o que está verde. Aqui chegam as exceções e a redistribuição de clientes." : "Aprovas o que está verde. As exceções e a redistribuição de clientes são decididas pelo Fábio."}</div></div>
+        {d && <button type="button" className="btn" onClick={() => setRegistar(true)}>Registar férias por alguém</button>}</div>
       {pills}
       {erro && <div className="banner orange" role="alert">{erro}</div>}
       {!d && !erro && <div className="sub">A carregar…</div>}
+      {registar && <RegistarFerias d={d} admin={admin} me={me} onClose={() => setRegistar(false)} onMudou={mudou} />}
       {d && (
         <>
           <Mapa d={d} admin={admin} />

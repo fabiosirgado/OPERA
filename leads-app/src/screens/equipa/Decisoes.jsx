@@ -8,15 +8,15 @@ import { Modal, useAction } from "../../ui/feedback.jsx";
 export const pronta = (r) => Boolean(r?.semaforo);
 
 // Pergunta ao servidor a cor das datas escolhidas, um instante depois da última mudança.
-export function useAvaliacao({ id, inicio, fim }) {
+export function useAvaliacao({ id, user_id, inicio, fim }) {
   const [r, setR] = useState(null);
   useEffect(() => {
     setR(inicio && fim ? { aVerificar: true } : null);
     if (!inicio || !fim) return undefined;
     let vivo = true;
-    const t = setTimeout(() => feriasAvaliar({ id, inicio, fim }).then((x) => vivo && setR(x), (e) => vivo && setR({ erro: e.message })), 350);
+    const t = setTimeout(() => feriasAvaliar({ id, user_id, inicio, fim }).then((x) => vivo && setR(x), (e) => vivo && setR({ erro: e.message })), 350);
     return () => { vivo = false; clearTimeout(t); };
-  }, [id, inicio, fim]);
+  }, [id, user_id, inicio, fim]);
   return r;
 }
 
